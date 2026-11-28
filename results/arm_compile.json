@@ -3,7 +3,7 @@
   "target": "Cortex-M4F, Thumb, hard-float, fpv4-sp-d16",
   "scope": "C compilation and static archives only; no board-specific linking/execution or timing claim",
   "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 13.2.rel1 (Build arm-13.7)) 13.2.1 20231009",
-  "compiler_reported_assembler": "/home/lybm/.cache/robomaster-arm-toolchain/arm-gnu-toolchain-13.2.Rel1-x86_64-arm-none-eabi/bin/../lib/gcc/arm-none-eabi/13.2.1/../../../../arm-none-eabi/bin/as",
+  "compiler_reported_assembler": "arm-none-eabi/bin/as",
   "flags": [
     "-std=c11",
     "-O2",
@@ -22,11 +22,11 @@
     "-Wshadow",
     "-Werror",
     "-I",
-    "/home/lybm/dm4310-lqr-eso-controller/include",
+    "include",
     "-I",
-    "/home/lybm/dm4310-lqr-eso-controller/examples/stm32",
+    "examples/stm32",
     "-I",
-    "/home/lybm/dm4310-lqr-eso-controller"
+    "."
   ],
   "object_count": 8,
   "objects": {

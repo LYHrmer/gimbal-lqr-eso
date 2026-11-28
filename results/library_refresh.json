@@ -16,7 +16,7 @@
     {
       "report": "results/upstream_comparison/metrics.json",
       "previous_report_sha256": "db43d3bd112a4669ab500b026c90342e80f5774c07d265925dbe150582c7986b",
-      "current_report_sha256": "0dd5dc144a6c920ceb171a1d6b381929018b0d54cf5a2688f4d6dd61569efbe2",
+      "current_report_sha256": "f87fa855fdab6be207d849a3b81f8a005600c1297e64c375dc53194ba02da600",
       "numeric_results_unchanged": true,
       "changed_provenance_paths": [
         "/new_core/header_sha256",
@@ -30,7 +30,7 @@
     {
       "report": "results/robustness/metrics.json",
       "previous_report_sha256": "ae62c2f0bb7bea74293240fad45c9eabb63e73147a5fbcc7b3ccdeb5719427c2",
-      "current_report_sha256": "74216a3258ffa6a0e7d28f47cc85abccf51a1c7ccf76d5777feddd711f2fc1ed",
+      "current_report_sha256": "3f0b0622cd5b98a1008cf11ecd36d1b5ad8ffd0edefcf4bbbfe1a9d72e29461f",
       "numeric_results_unchanged": true,
       "changed_provenance_paths": [
         "/new_core_source_sha256",
@@ -55,7 +55,7 @@
     {
       "report": "results/motor_profiles/metrics.json",
       "previous_report_sha256": "e9feed9116f7e6edec0f9a6f992e7249f5ba8451c786b6ba09ad05e86fceff05",
-      "current_report_sha256": "a634053a47c1c25f511f3ed0767155c771a038266ed9cc623c23b374f5c9c964",
+      "current_report_sha256": "bae1acb8b53f75d9228d27200f3b562eb6932af1592ba0ae7c6e3cd950b209a0",
       "numeric_results_unchanged": true,
       "changed_provenance_paths": [
         "/new_core_source_sha256",
@@ -76,7 +76,7 @@
     {
       "report": "results/integration_convergence.json",
       "previous_report_sha256": "6d002cdf6a6c9ef67cadcac4b57350589823ab679a2340be7a3d80baed664f7e",
-      "current_report_sha256": "70c866b80664f3c2c92e5ba6dcbf962d2337d66f54cb300ea446464e8bc958d1",
+      "current_report_sha256": "72bb95f8c925d2072cdf9bc9fb63f3e1f31bc1b937f52ad2a0bc0b6fc50800d8",
       "numeric_results_unchanged": true,
       "changed_provenance_paths": [
         "/shared_library_sha256",
@@ -129,7 +129,7 @@
   "defensive_regression_evidence": {
     "report": "results/upstream_regressions.json",
     "previous_report_sha256": "3fb03fd0b1b85f6661c2cfa504a6d6e00ca5951fe470faa7028cbfbe60ea1cf5",
-    "current_report_sha256": "d4a9dcc2c51d844884c6bb56e1fcbe40d7011ccb7f32a87abbb884bf126424da",
+    "current_report_sha256": "9741fb21b6ebfc76054c3c4f3718b10df74cfe4c84c34d342bb0d7519d129c09",
     "cases_configuration_and_status_names_unchanged": true
   }
 }

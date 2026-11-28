@@ -27,7 +27,7 @@ import weakref
 
 from sim.c_core import Config, Feedback, Reference, Output, ROOT, verify_layout
 from tools.fetch_upstream import (UPSTREAM_COMMIT, UPSTREAM_SHA256, atomic_write,
-                                  fetch_upstream, verify_source)
+                                  display_path, fetch_upstream, verify_source)
 
 UPSTREAM_STATUS_UNAVAILABLE = -1
 
@@ -195,7 +195,7 @@ class UpstreamCore:
                 # observe a newly built library without its provenance sidecar.
                 atomic_write(manifest_path, (json.dumps(stored, indent=2, sort_keys=True) + "\n").encode())
                 atomic_write(self.path, payload)
-        self.metadata = dict(metadata, **stored, library=str(self.path),
+        self.metadata = dict(metadata, **stored, library=display_path(self.path),
             source_unmodified=True, status_unavailable=UPSTREAM_STATUS_UNAVAILABLE,
             comparison_contract={
                 "same_config_fields": ["J", "B", "K_position", "K_velocity", "K_integral",

@@ -29,6 +29,20 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def display_path(path: Path | str) -> str:
+    """Format paths inside the repo as repo-relative POSIX strings."""
+    resolved = Path(path).expanduser().resolve()
+    try:
+        rel = resolved.relative_to(ROOT).as_posix()
+        return rel if rel else "."
+    except ValueError:
+        try:
+            resolved.relative_to(Path.home().resolve())
+            return resolved.name
+        except ValueError:
+            return str(resolved)
+
+
 def atomic_write(path: Path, data: bytes) -> None:
     """Readers see either the complete previous file or the complete new one."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -52,9 +66,9 @@ def verify_source(source_dir: Path | str) -> dict:
         if digest != expected:
             raise ValueError(f"Upstream checksum mismatch for {path}: "
                              f"expected {expected}, got {digest}")
-        files[name] = {"sha256": digest, "path": str(path)}
+        files[name] = {"sha256": digest, "path": display_path(path)}
     return {"repository": UPSTREAM_REPOSITORY, "commit": UPSTREAM_COMMIT,
-            "source_dir": str(source_dir), "files": files}
+            "source_dir": display_path(source_dir), "files": files}
 
 
 def fetch_upstream(source_dir: Path | str | None = None,
@@ -98,7 +112,7 @@ def fetch_upstream(source_dir: Path | str | None = None,
         atomic_write(destination / name, payload)
     metadata = verify_source(destination)
     metadata["acquisition"] = {"mode": "offline_copy" if origin is not None else "https",
-                               "source_dir": str(origin) if origin is not None else None}
+                               "source_dir": display_path(origin) if origin is not None else None}
     atomic_write(destination / "source_manifest.json",
                  (json.dumps(metadata, indent=2, sort_keys=True) + "\n").encode())
     return destination

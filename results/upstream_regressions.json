@@ -9,15 +9,15 @@
   "upstream_build": {
     "repository": "https://github.com/LamdaDay/YAW_Auto_Controller",
     "commit": "665c5b4ab1067d6cb63122c120822f27502953e5",
-    "source_dir": "/home/lybm/dm4310-lqr-eso-controller/build/upstream/665c5b4ab1067d6cb63122c120822f27502953e5/source",
+    "source_dir": "build/upstream/665c5b4ab1067d6cb63122c120822f27502953e5/source",
     "files": {
       "yaw_auto_lqr_eso_controller.c": {
         "sha256": "e4ae2e11cc7ec425aed152dba6ce43d0dad4c490086253464d33e912475bfa61",
-        "path": "/home/lybm/dm4310-lqr-eso-controller/build/upstream/665c5b4ab1067d6cb63122c120822f27502953e5/source/yaw_auto_lqr_eso_controller.c"
+        "path": "build/upstream/665c5b4ab1067d6cb63122c120822f27502953e5/source/yaw_auto_lqr_eso_controller.c"
       },
       "yaw_auto_lqr_eso_controller.h": {
         "sha256": "ce70e33074ffb5708a72074bf027cebb507fc0f251f16ebdd6c17f6ee708fe3b",
-        "path": "/home/lybm/dm4310-lqr-eso-controller/build/upstream/665c5b4ab1067d6cb63122c120822f27502953e5/source/yaw_auto_lqr_eso_controller.h"
+        "path": "build/upstream/665c5b4ab1067d6cb63122c120822f27502953e5/source/yaw_auto_lqr_eso_controller.h"
       }
     },
     "bridge_sha256": "05646fbab98341256c81ab8aba32177cd2e9c01f063eab83733f3bd26197aea5",
@@ -43,7 +43,7 @@
       "yaw_auto_lqr_eso_controller.c": "e4ae2e11cc7ec425aed152dba6ce43d0dad4c490086253464d33e912475bfa61",
       "yaw_auto_lqr_eso_controller.h": "ce70e33074ffb5708a72074bf027cebb507fc0f251f16ebdd6c17f6ee708fe3b"
     },
-    "library": "/home/lybm/dm4310-lqr-eso-controller/build/upstream/665c5b4ab1067d6cb63122c120822f27502953e5/libupstream_reference_38d7c9eaf3beafab.so",
+    "library": "build/upstream/665c5b4ab1067d6cb63122c120822f27502953e5/libupstream_reference_38d7c9eaf3beafab.so",
     "source_unmodified": true,
     "status_unavailable": -1,
     "comparison_contract": {

@@ -13,6 +13,30 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def sanitize_report_path(value):
+    """Avoid embedding machine-local home paths into committed JSON reports."""
+    path = Path(value)
+    try:
+        resolved = path.resolve()
+    except OSError:
+        return str(value)
+    try:
+        rel = resolved.relative_to(ROOT).as_posix()
+        return rel if rel else "."
+    except ValueError:
+        pass
+    try:
+        resolved.relative_to(Path.home().resolve())
+        parts = resolved.parts
+        return "/".join(parts[-3:]) if len(parts) >= 3 else resolved.name
+    except ValueError:
+        return str(value)
+
+
+def sanitize_report_flags(flags):
+    return [sanitize_report_path(item) if item.startswith("/") else item for item in flags]
+
+
 def check_arm_object(path):
     header = path.read_bytes()[:52]
     if header[:4] != b"\x7fELF" or header[4:6] != b"\x01\x01" or \
@@ -41,7 +65,7 @@ def compile_experimental_rls(compiler, flags, output):
         "passed": True,
         "scope": "Separate experimental object only; no archive integration or STM32 execution. "
                  "Stack entries are compiler estimates per function, not a call-chain/WCET bound.",
-        "flags": experimental_flags,
+        "flags": sanitize_report_flags(experimental_flags),
         "object": {"name": target.name, "bytes": target.stat().st_size,
                    "sha256": hashlib.sha256(target.read_bytes()).hexdigest()},
         "stack_usage": stack_usage,
@@ -95,7 +119,7 @@ def compile_experimental_prbs_isid(compiler, flags, output):
         "scope": "Separate experimental objects only (3-stage PRBS + non-parametric + parametric ISID); "
                  "no archive integration or STM32 execution. "
                  "Stack entries are compiler estimates per function, not a call-chain/WCET bound.",
-        "flags": experimental_flags,
+        "flags": sanitize_report_flags(experimental_flags),
         "objects": objects,
         "stack_usage": stack_usage,
         "source_sha256": {name: hashlib.sha256((experiment/name).read_bytes()).hexdigest()
@@ -166,9 +190,9 @@ def main():
     result = {"passed": True, "target": "Cortex-M4F, Thumb, hard-float, fpv4-sp-d16",
         "scope": "C compilation and static archives only; no board-specific linking/execution or timing claim",
         "compiler": subprocess.check_output([str(compiler), "--version"], text=True).splitlines()[0],
-        "compiler_reported_assembler": subprocess.check_output(
-            [str(compiler), "-print-prog-name=as"], text=True).strip(),
-        "flags": flags, "object_count": len(objects),
+        "compiler_reported_assembler": sanitize_report_path(subprocess.check_output(
+            [str(compiler), "-print-prog-name=as"], text=True).strip()),
+        "flags": sanitize_report_flags(flags), "object_count": len(objects),
         "objects": {name: {"bytes": path.stat().st_size,
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest()} for name, path in objects.items()},
         "source_sha256": {name: hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in source_names}}
