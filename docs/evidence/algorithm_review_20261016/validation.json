@@ -47,11 +47,11 @@
       "-Wshadow",
       "-Werror",
       "-I",
-      "/home/lyh/gimbal-lqr-eso/include",
+      "include",
       "-I",
-      "/home/lyh/gimbal-lqr-eso/examples/stm32",
+      "examples/stm32",
       "-I",
-      "/home/lyh/gimbal-lqr-eso"
+      "."
     ],
     "object_count": 8,
     "objects": {
@@ -130,13 +130,13 @@
         "-Wshadow",
         "-Werror",
         "-I",
-        "/home/lyh/gimbal-lqr-eso/include",
+        "include",
         "-I",
-        "/home/lyh/gimbal-lqr-eso/examples/stm32",
+        "examples/stm32",
         "-I",
-        "/home/lyh/gimbal-lqr-eso",
+        ".",
         "-I",
-        "/home/lyh/gimbal-lqr-eso/experimental/online_rls/include",
+        "experimental/online_rls/include",
         "-fstack-usage"
       ],
       "object": {
@@ -244,7 +244,7 @@
   "candidate_adopted": false,
   "candidate_reason": "GM Pitch predeclared holdout failed; did not retune or relax thresholds",
   "evidence_sha256": {
-    "candidate_pitch_metrics.json": "b1fc65171b6514a4b9aea1f026043a84439fe4df06acca3edec5474eeeb90c27",
+    "candidate_pitch_metrics.json": "a96b12f3aa9cfdceac3399e8a22a401475932cbc21d14e638d71c10c63af0c37",
     "candidate_yaw_acceptance.json": "de7b69c235937aa9d3363c3bc03116838b72b117b988043b5bd60427843ced07",
     "feedback_timing.json": "ae87bc1368bc7912c9d3622f66abb69b02af55af9eb693820328c52cb4288ef1",
     "final_yaw_acceptance.json": "0641aed895a3d92fb8aa873fa3ec2ee199a7e68543134d08f08b0eb851e4f132",

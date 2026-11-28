@@ -1422,7 +1422,7 @@
   },
   "evidence_sha256": {
     "multirate.json": "79dcd8d73c27ee6057ee610ba693d4dd383a016711119e064e9cdd158401f62e",
-    "pitch_diagnosis.json": "8c51b1aec60194fa5fe39cb9e57d1c852aab82dfb765c7a8a667272ebec12b60",
+    "pitch_diagnosis.json": "cf74b96150dc8628a21ac15b5a916e373cd4c58d19f185f419f46376f7e4c344",
     "pitch_configured.csv.gz": "240e267cfb779fbf3dbbdb3958717c341f65610b9cb86352c47ae78e580ad0dd",
     "candidate/metrics.json": "b5035369170cfb7ac6a4699d7d31305faeba2bbd41af21b213a8c3f98722da0e",
     "candidate/assessment.json": "bebe31eaec58b7a91b336e295347f0d45fa2919e5001cbe951ba0ec7347173da",
