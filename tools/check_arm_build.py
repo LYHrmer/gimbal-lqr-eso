@@ -53,27 +53,50 @@ def compile_experimental_rls(compiler, flags, output):
 def compile_experimental_prbs_isid(compiler, flags, output):
     """Compile separately; keep bench PRBS-ISID code out of both motor archives."""
     experiment = ROOT/"experimental/prbs_isid"
-    source = experiment/"src/prbs_isid.c"
-    target = output/"prbs_isid.o"
+    c_sources = (
+        "src/prbs_excitation.c",
+        "src/nonparametric_id.c",
+        "src/parametric_isid.c",
+        "src/prbs_isid.c",
+    )
+    h_sources = (
+        "include/prbs_excitation.h",
+        "include/nonparametric_id.h",
+        "include/parametric_isid.h",
+        "include/prbs_isid.h",
+    )
     experimental_flags = [*flags, "-I", str(experiment/"include"), "-fstack-usage"]
-    subprocess.run([str(compiler), *experimental_flags, "-c", str(source),
-                    "-o", str(target)], check=True)
-    check_arm_object(target)
+    objects = {}
     stack_usage = []
-    for line in target.with_suffix(".su").read_text().splitlines():
-        location, size, qualifier = line.rsplit("\t", 2)
-        stack_usage.append({"function": location.rsplit(":", 1)[-1],
-                            "bytes": int(size), "qualifier": qualifier})
+    for rel in c_sources:
+        source = experiment/rel
+        target = output/(source.stem + ".o")
+        subprocess.run([str(compiler), *experimental_flags, "-c", str(source),
+                        "-o", str(target)], check=True)
+        check_arm_object(target)
+        objects[source.stem] = {
+            "name": target.name,
+            "bytes": target.stat().st_size,
+            "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
+        }
+        for line in target.with_suffix(".su").read_text().splitlines():
+            location, size, qualifier = line.rsplit("\t", 2)
+            stack_usage.append({
+                "unit": source.stem,
+                "function": location.rsplit(":", 1)[-1],
+                "bytes": int(size),
+                "qualifier": qualifier,
+            })
     if not stack_usage:
         raise RuntimeError("PRBS-ISID compiler emitted no stack-usage entries")
-    source_names = ("src/prbs_isid.c", "include/prbs_isid.h")
+    source_names = c_sources + h_sources
     return {
         "passed": True,
-        "scope": "Separate experimental object only; no archive integration or STM32 execution. "
+        "scope": "Separate experimental objects only (3-stage PRBS + non-parametric + parametric ISID); "
+                 "no archive integration or STM32 execution. "
                  "Stack entries are compiler estimates per function, not a call-chain/WCET bound.",
         "flags": experimental_flags,
-        "object": {"name": target.name, "bytes": target.stat().st_size,
-                   "sha256": hashlib.sha256(target.read_bytes()).hexdigest()},
+        "objects": objects,
         "stack_usage": stack_usage,
         "source_sha256": {name: hashlib.sha256((experiment/name).read_bytes()).hexdigest()
                           for name in source_names},

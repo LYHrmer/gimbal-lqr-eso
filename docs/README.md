@@ -53,7 +53,7 @@
 - [辨识与整定](system_identification.md)：力矩标度、时间对齐、惯量/阻尼/摩擦/重力，以及哪些环节已经实现。
 - [GM6020 专项辨识](gm6020_identification.md)：电流模式、命令/反馈比例、Yaw/Pitch 实验与 Rudder 数据取样。
 - [DM4310 专项辨识](dm4310_identification.md)：MIT 模式的真实反馈、分阶段辨识、最小二乘与一拖四区别。
-- [板端 PRBS + ISID 批量辨识实验](../experimental/prbs_isid/README.md)：脱敏纯 C11 台架 20.3 s 在线辨识模块、陀螺/编码器自检与 PC 闭环 harness。
+- [板端三阶段 PRBS-ISID 辨识实验](../experimental/prbs_isid/README.md)：脱敏纯 C11 三阶段（PRBS 激励 → 非参数频响/相干度 → 参数 ISID）20.3 s 台架辨识模块与 PC 闭环 harness。
 - [在线 RLS 实验工程](../experimental/online_rls/README.md)：独立 C 估计器、主机数据窗口、构建与复现命令。
 - [RLS 合成验证与反例](../results/online_rls/README.md)：参数恢复、更新冻结，以及噪声、标度和时序错误带来的偏差。
 

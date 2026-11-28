@@ -97,7 +97,7 @@ Python 环境、两种电机的仿真和固定原版 C 对照命令见 [快速�
 
 两条路径都按 **核准信号与标度 → Yaw/Pitch 分步辨识 → 独立验证 → 整定控制器** 进行。Rudder 模板专门对应已核对的两轴 GM6020 工程；其他宿主需重新映射取样点。模板的字段来源见 [实机数据留存](docs/test_data_recording.md)。
 
-[板端 PRBS + ISID 批量辨识实验](experimental/prbs_isid/README.md) 提供脱敏后的纯 C11 20 秒台架在线辨识模块（7 级反码重复 PRBS、一窗一拍积分、双精度批量最小二乘、陀螺/编码器自检与 PC 闭环 harness）；[在线 RLS 实验](experimental/online_rls/README.md) 可验证 C 候选参数递推，[数值验证与反例](results/online_rls/README.md) 同时保留噪声、时序错位和标度错误造成的偏差。
+[板端三阶段 PRBS-ISID 辨识实验](experimental/prbs_isid/README.md) 提供脱敏后的纯 C11 三阶段 20 秒台架在线辨识模块（Stage 1 反码重复 PRBS 激励 → Stage 2 流式 Welch-Hann 频响/相干度/脉冲响应非参数体检 → Stage 3 双精度中心化 ISID 参数辨识与频域复核，附 PC 闭环 harness）；[在线 RLS 实验](experimental/online_rls/README.md) 可验证 C 候选参数递推，[数值验证与反例](results/online_rls/README.md) 同时保留噪声、时序错位和标度错误造成的偏差。
 
 完整实测日志前端、实测参数导出、自动整定与运行中增益切换尚未实现。辨识得到的候选参数仍需独立轨迹和闭环检验：**参数拟合成功不等于控制性能改善**。
 

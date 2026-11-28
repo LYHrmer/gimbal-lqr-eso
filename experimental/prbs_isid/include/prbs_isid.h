@@ -3,6 +3,10 @@
 
 #include <stdint.h>
 
+#include "nonparametric_id.h"
+#include "parametric_isid.h"
+#include "prbs_excitation.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -25,6 +29,7 @@ typedef enum {
     PRBS_ISID_FAIL_LOW_VAF = 2,
     PRBS_ISID_FAIL_INERTIA_BOUNDS = 3,
     PRBS_ISID_FAIL_DAMPING_BOUNDS = 4,
+    PRBS_ISID_FAIL_LOW_COHERENCE = 5,
     PRBS_ISID_FAIL_SATURATION = 6
 } PrbsIsidFailReason;
 
@@ -51,6 +56,7 @@ typedef struct {
     float j_max_kg_m2;             /* Quality gate upper bound for inertia J */
     float b_min_nm_s_rad;          /* Quality gate lower bound for positive damping B */
     float b_max_nm_s_rad;          /* Quality gate upper bound for damping B */
+    float coherence_min;           /* Stage 2 mean coherence gate in [0, 1] (default 0.50) */
     float sat_frac_max;            /* Max allowed saturated window fraction (0.05 = 5%) */
     uint32_t min_fit_windows;      /* Minimum unsaturated regression windows required */
     float vaf_min_percent;         /* Minimum 3-param VAF (%) to publish J/B */
@@ -58,11 +64,21 @@ typedef struct {
 } PrbsIsidConfig;
 
 /*
- * Bench-mode PRBS + Integral-form System Identification (ISID) + double-precision
- * centered batch least squares. No dynamic allocation, no HAL/RTOS dependency.
+ * Unified 3-stage bench system identification pipeline (pure C11, zero heap,
+ * zero HAL/RTOS dependency):
  *
- * All live-watch fields at the top of the struct can be inspected directly in
- * STM32 Live Watch / Live Expressions without halting the CPU.
+ *   Stage 1 (prbs_excitation.h/.c):
+ *     Inverse-repeat 7-stage PRBS design & generation (zero DC, amp budget, ramp).
+ *   Stage 2 (nonparametric_id.h/.c):
+ *     Model-free pre-check: closed-loop cross-correlation impulse response,
+ *     8-bin indirect closed-loop FRF G_hat(jw) = S_{r,omega}/S_{r,tau} with
+ *     K-segment coherence gamma^2(w), and gyro-vs-encoder consistency check.
+ *   Stage 3 (parametric_isid.h/.c):
+ *     Integral-form rigid-body regression (ISID) + double-precision centered
+ *     3-param publish / 4-param reference solver + Stage 2 FRF cross-validation
+ *     + multi-layer safety & quality gates.
+ *
+ * Each stage can also be invoked standalone via its own header.
  *
  * Safety boundary: this module injects bounded torque excitation ONLY when
  * mode != DISABLED, enable != 0, and safety arming/band gates pass. Do not link
@@ -70,47 +86,59 @@ typedef struct {
  * Do not compile with -ffast-math / -ffinite-math-only / -Ofast.
  */
 typedef struct {
-    /* ---- Published & live-watchable outputs ---- */
-    float j_kg_m2;           /* Latest gate-passed inertia J (3-param), kg.m^2 */
-    float b_nm_s_rad;        /* Latest gate-passed damping B (3-param), N.m.s/rad */
-    float coulomb_nm;        /* 4-param Coulomb friction C (reference only), N.m */
-    float bias_nm;           /* Latest gate-passed constant bias d, N.m */
-    float vaf_percent;       /* Latest run 3-param VAF, % */
-    float vaf_c4_percent;    /* Latest run 4-param VAF (reference only), % */
+    /* ---- Stage 3: Published parametric outputs (Live Watch) ---- */
+    float j_kg_m2;               /* Latest gate-passed inertia J (3-param), kg.m^2 */
+    float b_nm_s_rad;            /* Latest gate-passed damping B (3-param), N.m.s/rad */
+    float coulomb_nm;            /* 4-param Coulomb friction C (reference only), N.m */
+    float bias_nm;               /* Latest gate-passed constant bias d, N.m */
+    float vaf_percent;           /* Latest run 3-param VAF, % */
+    float vaf_c4_percent;        /* Latest run 4-param VAF (reference only), % */
+    float frf_match_err_pct;     /* Stage 3 Bode vs Stage 2 FRF complex rel error, % */
 
-    float j_live;            /* Per-window online 3-param J estimate */
-    float b_live;            /* Per-window online 3-param B estimate */
-    float coulomb_live;      /* Per-window online 4-param C estimate */
-    float bias_live;         /* Per-window online 3-param bias d */
-    float vaf_live;          /* Per-window online 3-param VAF, % */
-    float prbs_nm;           /* Currently injected PRBS torque, N.m */
+    float j_live;                /* Per-window online 3-param J estimate */
+    float b_live;                /* Per-window online 3-param B estimate */
+    float coulomb_live;          /* Per-window online 4-param C estimate */
+    float bias_live;             /* Per-window online 3-param bias d */
+    float vaf_live;              /* Per-window online 3-param VAF, % */
 
-    /* Gyro vs encoder angle-increment consistency self-check */
-    float gyro_scale;        /* alpha = sum(dtheta_enc * int_omega) / sum(dtheta_enc^2) */
-    float gyro_corr;         /* Pearson-like uncentered correlation between enc & gyro */
+    /* ---- Stage 1: PRBS excitation diagnostics (Live Watch) ---- */
+    float prbs_nm;               /* Currently injected PRBS torque, N.m */
+    float prbs_amp_nm;           /* Budgeted PRBS amplitude for current run, N.m */
+    float prbs_mean_nm;          /* Empirical mean of emitted PRBS clocks, N.m */
+    float prbs_rms_nm;           /* Empirical RMS of emitted PRBS clocks, N.m */
 
-    uint8_t enable;          /* Runtime arming switch (write 0 in debugger to stop) */
-    uint8_t state;           /* PrbsIsidState: 0=IDLE, 1=RUN, 2=WAIT */
-    uint8_t valid;           /* 1 if latest finished run passed all quality gates */
-    uint8_t fail_reason;     /* PrbsIsidFailReason of latest finished run */
-    uint8_t sat_pct;         /* Saturated window percentage of latest run, 0..100 */
-    uint16_t run_count;      /* Completed runs count */
-    uint16_t arm_hold;       /* Current arming hold counter */
-    uint16_t fit_n;          /* Regression windows used in latest run */
+    /* ---- Stage 2: Non-parametric diagnostics (Live Watch) ---- */
+    float nonparam_coherence_mean;/* Mean coherence gamma^2_{r,omega} across 8 bins */
+    float nonparam_j_est;        /* Model-free J estimate from Im(1/G_hat)/w */
+    float nonparam_b_est;        /* Model-free B estimate from Re(1/G_hat) */
+    float gyro_scale;            /* alpha = sum(dtheta_enc * int_omega) / sum(dtheta_enc^2) */
+    float gyro_corr;             /* Correlation between encoder & gyro increments */
+    uint8_t nonparam_peak_lag;   /* Lag index (windows) of max |impulse_ir| */
 
-    /* ---- Configuration & internal state ---- */
+    /* ---- Safety FSM & quality gate status (Live Watch) ---- */
+    uint8_t enable;              /* Runtime arming switch (write 0 in debugger to stop) */
+    uint8_t state;               /* PrbsIsidState: 0=IDLE, 1=RUN, 2=WAIT */
+    uint8_t valid;               /* 1 if latest finished run passed all quality gates */
+    uint8_t fail_reason;         /* PrbsIsidFailReason of latest finished run */
+    uint8_t sat_pct;             /* Saturated window percentage of latest run, 0..100 */
+    uint16_t run_count;          /* Completed runs count */
+    uint16_t arm_hold;           /* Current arming hold counter */
+    uint16_t fit_n;              /* Regression windows used in latest run */
+
+    /* ---- Composed 3-stage sub-modules (inspectable post-run) ---- */
+    PrbsExcitation stage1_prbs;
+    NonparamId stage2_nonparam;
+    ParametricIsid stage3_param;
+
+    /* ---- Configuration & window integrator state ---- */
     PrbsIsidConfig config;
     uint8_t initialized;
     uint8_t seeded;
     uint8_t yaw_rearm_disabled;
-    uint8_t lfsr;
-    uint16_t run_clocks;
-    uint16_t prbs_clk;
     uint16_t sat_windows;
     uint16_t all_windows;
 
     float start_angle_deg;
-    float prbs_amp;
     float cur_angle_deg;
     float cur_known_nm;
     float last_torque;
@@ -123,17 +151,6 @@ typedef struct {
     float sum_torque_dt;
     float sum_enc_rad;
     float window_time;
-
-    /* Double-precision normal equation accumulators */
-    double fit_nx[4];
-    double fit_nxx[4][4];
-    double fit_nxy[4];
-    double fit_ny;
-    double fit_nyy;
-    uint32_t fit_count;
-    double fit_enc2;
-    double fit_enc_gyro;
-    double fit_gyro2;
 } PrbsIsid;
 
 /* Default bench configurations matching GM6020 Pitch/Yaw bench parameters. */
@@ -144,22 +161,22 @@ PrbsIsidConfig prbs_isid_default_yaw_config(void);
 int prbs_isid_init(PrbsIsid *id, const PrbsIsidConfig *config);
 
 /*
- * Superimpose PRBS torque on top of the closed-loop controller output and clamp
- * to [-torque_limit_nm, +torque_limit_nm]. Also updates measured angle and known
- * disturbance torque (e.g. Pitch gravity; pass 0 for Yaw) for safety gating and
- * amplitude budgeting. Pass-through when not actively running.
+ * Stage 1 injection point: superimpose PRBS torque on top of the closed-loop
+ * controller output and clamp to [-torque_limit_nm, +torque_limit_nm]. Also
+ * updates measured angle and known disturbance torque (e.g. Pitch gravity; pass
+ * 0 for Yaw) for safety gating and amplitude budgeting.
  */
 float prbs_isid_apply(PrbsIsid *id, float torque_nm, float angle_deg,
                       float known_torque_nm);
 
 /*
- * Advance one control cycle of ISID integration, safety gating, and batch normal
- * equation accumulation.
- * - torque_nm: actual post-clamp torque applied to the target axis (N.m), same
- *   sign convention as gyro_rad_s.
+ * Advance one control cycle of window integration, safety gating, Stage 2
+ * non-parametric accumulation, Stage 3 parametric ISID accumulation, and
+ * synchronized Stage 1 PRBS clock stepping.
+ * - torque_nm: actual post-clamp torque applied to the target axis (N.m).
  * - gyro_rad_s: raw (unfiltered) angular rate around the target axis (rad/s).
- * - motor_angle_deg: motor encoder joint angle (deg) for gyro/encoder self-check
- *   only; does NOT enter J/B regression. Pass 0 if unavailable.
+ * - motor_angle_deg: motor encoder joint angle (deg) for Stage 2 gyro/encoder
+ *   consistency check only; does NOT enter J/B regression. Pass 0 if absent.
  * - dt_s: actual elapsed time since previous call (s), e.g. from DWT counter.
  */
 void prbs_isid_update(PrbsIsid *id, float torque_nm, float gyro_rad_s,

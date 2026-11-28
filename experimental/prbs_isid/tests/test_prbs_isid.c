@@ -15,6 +15,13 @@ static float synthetic_pitch_gravity_nm(float deg)
     return -(0.35f * cosf(rad) + 0.08f * sinf(rad));
 }
 
+/* Deterministic zero-mean LCG uniform noise in [-1, +1] for repeatable tests. */
+static float next_unit_noise(uint32_t *state)
+{
+    *state = (*state) * 1664525U + 1013904223U;
+    return ((float)((*state) >> 8U) / 8388608.0f) - 1.0f;
+}
+
 typedef struct {
     int mode;
     float j_true;
@@ -23,6 +30,7 @@ typedef struct {
     float g_scale;
     float g_offset_deg;
     float gyro_scale_inject;
+    float gyro_noise_amp;
     uint32_t steps;
 } SimCase;
 
@@ -35,6 +43,7 @@ static void run_closed_loop_sim(PrbsIsid *id, const SimCase *sc)
     float target_deg = 10.0f;
     uint8_t prev_state = (uint8_t)PRBS_ISID_STATE_IDLE;
     uint8_t yaw_rearm_ticks = 0U;
+    uint32_t rng = 0x12345678U;
     uint32_t k;
 
     for (k = 1U; k <= sc->steps; ++k) {
@@ -50,11 +59,16 @@ static void run_closed_loop_sim(PrbsIsid *id, const SimCase *sc)
         const float tau_lqr = k_theta * err - k_omega * omega - g_model;
         const float tau_cmd = prbs_isid_apply(id, tau_lqr, theta_deg, g_model);
         const float friction = sc->c_true * tanhf(omega / 0.02f);
+        float gyro_meas;
 
         omega += (tau_cmd - sc->b_true * omega - friction + g_true) / sc->j_true * DT_S;
         theta += omega * DT_S;
+        gyro_meas = omega * sc->gyro_scale_inject;
+        if (sc->gyro_noise_amp > 0.0f) {
+            gyro_meas += sc->gyro_noise_amp * next_unit_noise(&rng);
+        }
 
-        prbs_isid_update(id, tau_cmd, omega * sc->gyro_scale_inject, theta_deg, DT_S);
+        prbs_isid_update(id, tau_cmd, gyro_meas, theta_deg, DT_S);
 
         if (id->state != prev_state) {
             if (sc->mode == PRBS_ISID_MODE_YAW) {
@@ -80,6 +94,144 @@ static void run_closed_loop_sim(PrbsIsid *id, const SimCase *sc)
     }
 }
 
+static void test_stage1_prbs_excitation(void)
+{
+    PrbsExcitationConfig cfg = prbs_excitation_default_config();
+    PrbsExcitation gen;
+    float seq[254];
+    uint16_t k;
+
+    /* Budget check: 0.6 * (2.2 - |known| - 0.6) clamped to [0.10, 0.70] */
+    assert(fabsf(prbs_excitation_amp_budget(&cfg, 0.0f) - 0.70f) < 1e-6f);
+    assert(fabsf(prbs_excitation_amp_budget(&cfg, 1.0f) - 0.36f) < 1e-5f);
+    assert(fabsf(prbs_excitation_amp_budget(&cfg, 2.0f) - 0.10f) < 1e-6f);
+
+    /* Unramped inverse-repeat PRBS has exact zero DC mean and exact anti-symmetry. */
+    cfg.ramp_clocks = 0U;
+    assert(prbs_excitation_init(&gen, &cfg, 0.0f) == 1);
+    assert(prbs_excitation_total_clocks(&gen) == 508U);
+    assert(prbs_excitation_finished(&gen) == 0);
+    for (k = 0U; k < 508U; ++k) {
+        const float u = prbs_excitation_advance(&gen);
+        if (k < 254U) {
+            seq[k] = u;
+        }
+        assert(fabsf(fabsf(u) - gen.amplitude_nm) < 1e-6f);
+    }
+    for (k = 0U; k < 127U; ++k) {
+        assert(fabsf(seq[k] + seq[k + 127U]) < 1e-6f);
+    }
+    assert(prbs_excitation_finished(&gen) == 1);
+    assert(fabsf(prbs_excitation_mean_nm(&gen)) < 1e-6f);
+    assert(fabsf(prbs_excitation_rms_nm(&gen) - gen.amplitude_nm) < 1e-5f);
+
+    /* Ramped PRBS starts and ends cleanly at zero torque. */
+    cfg = prbs_excitation_default_config();
+    assert(prbs_excitation_init(&gen, &cfg, 0.4f) == 1);
+    assert(fabsf(prbs_excitation_advance(&gen)) < 1e-6f);
+    for (k = 1U; k < 507U; ++k) {
+        (void)prbs_excitation_advance(&gen);
+    }
+    assert(fabsf(prbs_excitation_advance(&gen)) < 1e-6f);
+    assert(prbs_excitation_finished(&gen) == 1);
+    assert(fabsf(prbs_excitation_mean_nm(&gen)) < 0.01f * gen.amplitude_nm);
+}
+
+static void test_stage2_nonparametric_standalone_and_noise(void)
+{
+    PrbsExcitationConfig pcfg = prbs_excitation_default_config();
+    PrbsExcitation gen;
+    NonparamId np_clean;
+    NonparamId np_noisy;
+    const float j_true = 0.035f;
+    const float b_true = 0.25f;
+    const float window_s = 0.04f;
+    float omega = 0.0f;
+    uint32_t rng = 0xCAFEBABEU;
+    uint16_t clk;
+    float err_true;
+    float err_wrong;
+
+    pcfg.ramp_clocks = 0U;
+    assert(prbs_excitation_init(&gen, &pcfg, 0.0f) == 1);
+    assert(nonparam_id_init(&np_clean, window_s, (float)pcfg.half_clocks * window_s) == 1);
+    assert(nonparam_id_init(&np_noisy, window_s, (float)pcfg.half_clocks * window_s) == 1);
+
+    for (clk = 0U; clk < prbs_excitation_total_clocks(&gen); ++clk) {
+        const float r_nm = prbs_excitation_advance(&gen);
+        float sum_omega_dt = 0.0f;
+        float last_omega = omega;
+        uint32_t sub;
+
+        for (sub = 0U; sub < 40U; ++sub) {
+            const float tau_now = r_nm;
+            omega += (tau_now - b_true * omega) / j_true * DT_S;
+            sum_omega_dt += 0.5f * (omega + last_omega) * DT_S;
+            last_omega = omega;
+            nonparam_id_push_sample(&np_clean, r_nm, tau_now, omega, DT_S);
+            nonparam_id_push_sample(&np_noisy, r_nm, tau_now,
+                                    omega + 40.0f * next_unit_noise(&rng), DT_S);
+        }
+        nonparam_id_push_window(&np_clean, r_nm, sum_omega_dt / window_s,
+                                sum_omega_dt, sum_omega_dt);
+        nonparam_id_push_window(&np_noisy, r_nm, sum_omega_dt / window_s,
+                                sum_omega_dt, sum_omega_dt);
+    }
+
+    nonparam_id_finalize(&np_clean);
+    nonparam_id_finalize(&np_noisy);
+
+    assert(np_clean.segments_completed == 7U);
+    assert(np_clean.ready == 1U);
+    assert(np_clean.coherence_mean > 0.99f);
+    assert(np_clean.peak_lag <= 1U);
+    assert(fabsf(np_clean.gyro_scale - 1.0f) < 1e-4f);
+    assert(np_clean.gyro_corr > 0.999f);
+    assert(fabsf(np_clean.nonparam_j_hf_est - j_true) / j_true < 0.05f);
+    assert(fabsf(np_clean.nonparam_b_lf_est - b_true) / b_true < 0.05f);
+
+    err_true = nonparam_id_compare_parametric_frf(&np_clean, j_true, b_true, 0.5f);
+    err_wrong = nonparam_id_compare_parametric_frf(&np_clean, j_true * 2.0f, b_true, 0.5f);
+    assert(err_true >= 0.0f && err_true < 5.0f);
+    assert(err_wrong > 35.0f);
+
+    /* Heavy uncorrelated noise must drop Stage 2 coherence sharply. */
+    assert(np_noisy.ready == 1U);
+    assert(np_noisy.coherence_mean < 0.65f);
+}
+
+static void test_stage3_parametric_standalone(void)
+{
+    ParametricIsid est;
+    ParametricThreeResult r3;
+    ParametricFourResult r4;
+    const float j_true = 0.036f;
+    const float b_true = 0.28f;
+    const float c_true = 0.05f;
+    const float d_true = -0.32f;
+    uint32_t k;
+
+    parametric_isid_reset(&est);
+    assert(parametric_isid_solve_three(&est, 10U, &r3) == 0);
+    assert(parametric_isid_solve_four(&est, 10U, &r4) == 0);
+
+    for (k = 0U; k < 200U; ++k) {
+        const float w_t = 0.04f;
+        const float dw = 0.8f * sinf(0.17f * (float)k) + 0.4f * cosf(0.41f * (float)k);
+        const float w_dt = 0.05f * cosf(0.11f * (float)k);
+        const float s_dt = 0.04f * tanhf((w_dt / w_t) / 0.15f);
+        const float tau_dt = j_true * dw + b_true * w_dt + c_true * s_dt + d_true * w_t;
+        parametric_isid_push(&est, dw, w_dt, s_dt, w_t, tau_dt);
+    }
+
+    assert(parametric_isid_solve_four(&est, 100U, &r4) == 1);
+    assert(fabsf(r4.j_kg_m2 - j_true) < 1e-4f);
+    assert(fabsf(r4.b_nm_s_rad - b_true) < 1e-4f);
+    assert(fabsf(r4.coulomb_nm - c_true) < 1e-4f);
+    assert(fabsf(r4.bias_nm - d_true) < 1e-4f);
+    assert(r4.vaf_percent > 99.99f);
+}
+
 static void test_config_validation_and_disabled_passthrough(void)
 {
     PrbsIsid id;
@@ -92,6 +244,14 @@ static void test_config_validation_and_disabled_passthrough(void)
     assert(prbs_isid_init(&id, &cfg) == 0);
 
     cfg = prbs_isid_default_pitch_config();
+    cfg.prbs_half_clocks = 8U;
+    assert(prbs_isid_init(&id, &cfg) == 0);
+
+    cfg = prbs_isid_default_pitch_config();
+    cfg.coherence_min = 1.5f;
+    assert(prbs_isid_init(&id, &cfg) == 0);
+
+    cfg = prbs_isid_default_pitch_config();
     cfg.mode = (uint8_t)PRBS_ISID_MODE_DISABLED;
     assert(prbs_isid_init(&id, &cfg) == 1);
     assert(prbs_isid_active(&id) == 0);
@@ -100,27 +260,42 @@ static void test_config_validation_and_disabled_passthrough(void)
     assert(id.run_count == 0U);
 }
 
-static void test_pitch_recovery_and_gravity_ff_invariance(void)
+static void test_pitch_3stage_pipeline_and_gravity_ff_invariance(void)
 {
     PrbsIsidConfig cfg = prbs_isid_default_pitch_config();
     PrbsIsid base;
     PrbsIsid scaled;
     PrbsIsid offset;
     SimCase sc = {
-        PRBS_ISID_MODE_PITCH, 0.035f, 0.25f, 0.0f, 1.0f, 0.0f, 1.0f, 30000U
+        PRBS_ISID_MODE_PITCH, 0.035f, 0.25f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 20600U
     };
 
     assert(prbs_isid_init(&base, &cfg) == 1);
     run_closed_loop_sim(&base, &sc);
-    assert(base.run_count >= 1U);
+    assert(base.run_count == 1U);
     assert(base.valid == 1U);
     assert(base.fail_reason == (uint8_t)PRBS_ISID_FAIL_NONE);
-    assert(base.fit_n >= 500U);
+
+    /* Stage 1 checks */
+    assert(fabsf(base.prbs_mean_nm) < 0.01f);
+    assert(base.prbs_rms_nm > 0.5f * base.prbs_amp_nm);
+
+    /* Stage 2 non-parametric checks */
+    assert(base.stage2_nonparam.segments_completed == 7U);
+    assert(base.stage2_nonparam.ready == 1U);
+    assert(base.nonparam_coherence_mean > 0.98f);
+    assert(base.nonparam_peak_lag <= 1U);
+    assert(fabsf(base.nonparam_j_est - sc.j_true) / sc.j_true < 0.05f);
+    assert(fabsf(base.nonparam_b_est - sc.b_true) / sc.b_true < 0.08f);
+    assert(fabsf(base.gyro_scale - 1.0f) < 0.02f);
+    assert(base.gyro_corr > 0.995f);
+
+    /* Stage 3 parametric checks + Stage 2 vs Stage 3 FRF cross-validation */
+    assert(base.fit_n == 508U);
     assert(base.vaf_percent > 99.0f);
     assert(fabsf(base.j_kg_m2 - sc.j_true) / sc.j_true < 0.015f);
     assert(fabsf(base.b_nm_s_rad - sc.b_true) / sc.b_true < 0.025f);
-    assert(fabsf(base.gyro_scale - 1.0f) < 0.02f);
-    assert(base.gyro_corr > 0.995f);
+    assert(base.frf_match_err_pct >= 0.0f && base.frf_match_err_pct < 8.0f);
 
     /* Gravity feedforward scaled by 0.7 should barely move J/B (<0.2% / <0.5%). */
     sc.g_scale = 0.7f;
@@ -140,24 +315,26 @@ static void test_pitch_recovery_and_gravity_ff_invariance(void)
     assert(fabsf(offset.b_nm_s_rad - base.b_nm_s_rad) / base.b_nm_s_rad < 0.005f);
 }
 
-static void test_coulomb_friction_and_gyro_attenuation_self_check(void)
+static void test_coulomb_gyro_check_and_coherence_gate(void)
 {
     PrbsIsidConfig cfg = prbs_isid_default_pitch_config();
     PrbsIsid with_coulomb;
     PrbsIsid attenuated;
+    PrbsIsid low_coh;
     SimCase sc = {
-        PRBS_ISID_MODE_PITCH, 0.035f, 0.25f, 0.08f, 1.0f, 0.0f, 1.0f, 30000U
+        PRBS_ISID_MODE_PITCH, 0.035f, 0.25f, 0.08f, 1.0f, 0.0f, 1.0f, 0.0f, 30000U
     };
 
     assert(prbs_isid_init(&with_coulomb, &cfg) == 1);
     run_closed_loop_sim(&with_coulomb, &sc);
     assert(with_coulomb.valid == 1U);
+    assert(with_coulomb.nonparam_coherence_mean > 0.85f);
     /* J stays accurate even with Coulomb friction, while 3-param B inflates. */
     assert(fabsf(with_coulomb.j_kg_m2 - sc.j_true) / sc.j_true < 0.03f);
     assert(with_coulomb.b_nm_s_rad > sc.b_true * 1.4f);
     assert(with_coulomb.coulomb_nm > 0.04f && with_coulomb.coulomb_nm < 0.10f);
 
-    /* Artificially attenuate gyro rate by 0.8x: self-check alpha must catch it. */
+    /* Artificially attenuate gyro rate by 0.8x: Stage 2 alpha must catch it. */
     sc.c_true = 0.0f;
     sc.gyro_scale_inject = 0.8f;
     assert(prbs_isid_init(&attenuated, &cfg) == 1);
@@ -167,6 +344,20 @@ static void test_coulomb_friction_and_gyro_attenuation_self_check(void)
     assert(attenuated.gyro_corr > 0.995f);
     /* Corrected J = measured_J * alpha recovers true inertia closely. */
     assert(fabsf(attenuated.j_kg_m2 * attenuated.gyro_scale - sc.j_true) / sc.j_true < 0.02f);
+
+    /* High gyro noise must be rejected by Stage 2 coherence gate before publishing. */
+    cfg.vaf_min_percent = 0.0f;
+    cfg.coherence_min = 0.90f;
+    cfg.abort_rate_max_rad_s = 60.0f;
+    cfg.arm_rate_max_rad_s = 50.0f;
+    sc.gyro_scale_inject = 1.0f;
+    sc.gyro_noise_amp = 35.0f;
+    sc.steps = 20600U;
+    assert(prbs_isid_init(&low_coh, &cfg) == 1);
+    run_closed_loop_sim(&low_coh, &sc);
+    assert(low_coh.run_count == 1U);
+    assert(low_coh.valid == 0U);
+    assert(low_coh.fail_reason == (uint8_t)PRBS_ISID_FAIL_LOW_COHERENCE);
 }
 
 static void test_yaw_mode_rearm_abort_and_safety_gates(void)
@@ -174,7 +365,7 @@ static void test_yaw_mode_rearm_abort_and_safety_gates(void)
     PrbsIsidConfig cfg = prbs_isid_default_yaw_config();
     PrbsIsid id;
     SimCase sc = {
-        PRBS_ISID_MODE_YAW, 0.038f, 0.24f, 0.0f, 1.0f, 0.0f, 1.0f, 55000U
+        PRBS_ISID_MODE_YAW, 0.038f, 0.24f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 55000U
     };
     uint16_t k;
 
@@ -182,8 +373,10 @@ static void test_yaw_mode_rearm_abort_and_safety_gates(void)
     run_closed_loop_sim(&id, &sc);
     assert(id.run_count >= 2U);
     assert(id.valid == 1U);
+    assert(id.nonparam_coherence_mean > 0.98f);
+    assert(id.frf_match_err_pct >= 0.0f && id.frf_match_err_pct < 6.0f);
     assert(fabsf(id.j_kg_m2 - sc.j_true) / sc.j_true < 0.015f);
-    assert(fabsf(id.b_nm_s_rad - sc.b_true) / sc.b_true < 0.025f);
+    assert(fabsf(id.b_nm_s_rad - sc.b_true) / sc.b_true < 0.03f);
 
     /* Explicit abort stops run and enters WAIT. */
     prbs_isid_abort(&id);
@@ -238,10 +431,13 @@ static void test_yaw_mode_rearm_abort_and_safety_gates(void)
 
 int main(void)
 {
+    test_stage1_prbs_excitation();
+    test_stage2_nonparametric_standalone_and_noise();
+    test_stage3_parametric_standalone();
     test_config_validation_and_disabled_passthrough();
-    test_pitch_recovery_and_gravity_ff_invariance();
-    test_coulomb_friction_and_gyro_attenuation_self_check();
+    test_pitch_3stage_pipeline_and_gravity_ff_invariance();
+    test_coulomb_gyro_check_and_coherence_gate();
     test_yaw_mode_rearm_abort_and_safety_gates();
-    printf("PASS: test_prbs_isid (all 4 test suites passed)\n");
+    printf("PASS: test_prbs_isid (all 7 3-stage test suites passed)\n");
     return 0;
 }

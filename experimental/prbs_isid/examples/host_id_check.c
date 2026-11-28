@@ -1,10 +1,11 @@
 /*
- * PC closed-loop verification harness for experimental/prbs_isid.
+ * PC 3-stage closed-loop verification harness for experimental/prbs_isid.
  *
- * Compiles the exact embedded C11 source (src/prbs_isid.c) against a generic
- * synthetic single-axis gimbal plant (cosine-sine gravity, Coulomb friction,
- * and closed-loop LQR + feedforward) so identification accuracy and bias
- * sources can be checked before touching real hardware.
+ * Compiles the exact embedded C11 3-stage pipeline:
+ *   Stage 1: prbs_excitation.c  (Inverse-repeat 7-stage PRBS design)
+ *   Stage 2: nonparametric_id.c (Impulse response, 8-bin indirect FRF, coherence)
+ *   Stage 3: parametric_isid.c  (ISID centered double-precision LS + FRF cross-check)
+ * against a generic synthetic single-axis gimbal plant.
  *
  * Usage:
  *   host_id_check [pitch|yaw] [g_scale] [g_offset_deg] [C_true] [B_true] [J_true]
@@ -19,12 +20,68 @@
 #define DT_S 0.001f
 #define RAD_TO_DEG 57.29577951308232f
 #define DEG_TO_RAD 0.017453292519943295f
+#define HOST_PI 3.14159265358979323846
 
 /* Generic synthetic pitch gravity model matching G(theta) = A*cos + B*sin. */
 static float synthetic_pitch_gravity_nm(float deg)
 {
     const float rad = deg * DEG_TO_RAD;
     return -(0.35f * cosf(rad) + 0.08f * sinf(rad));
+}
+
+static void print_three_stage_report(const PrbsIsid *id, float j_true,
+                                     float b_true, float c_true)
+{
+    uint32_t m;
+    const float j_err_pct = 100.0f * (id->j_live - j_true) / j_true;
+    const float b_err_pct = 100.0f * (id->b_live - b_true) / b_true;
+
+    printf("\n=== Run %u (valid=%u, fail=%u, sat=%u%%, fit_n=%u/%u) ===\n",
+           (unsigned)id->run_count, (unsigned)id->valid, (unsigned)id->fail_reason,
+           (unsigned)id->sat_pct, (unsigned)id->fit_n, (unsigned)id->all_windows);
+
+    printf("[Stage 1: PRBS Excitation]\n");
+    printf("  amp=%.4f N.m | mean=%+.5f N.m | rms=%.4f N.m | clocks=%u (%ux%u, %.0f ms/clk)\n",
+           (double)id->prbs_amp_nm, (double)id->prbs_mean_nm,
+           (double)id->prbs_rms_nm, (unsigned)id->stage1_prbs.run_clocks,
+           (unsigned)id->config.prbs_cycles,
+           (unsigned)(id->config.prbs_half_clocks * 2U),
+           (double)(id->config.window_s * 1000.0f));
+
+    printf("[Stage 2: Non-parametric ID (Model-Free Pre-check)]\n");
+    printf("  segments=%u | coherence_mean=%.4f | peak_lag=%u (%.0f ms) | gyro_scale=%.3f corr=%.3f\n",
+           (unsigned)id->stage2_nonparam.segments_completed,
+           (double)id->nonparam_coherence_mean,
+           (unsigned)id->nonparam_peak_lag,
+           (double)id->nonparam_peak_lag * (double)id->config.window_s * 1000.0,
+           (double)id->gyro_scale, (double)id->gyro_corr);
+    printf("  inverse-FRF rough reads: J_frf=%.5f kg.m^2, B_frf=%.4f N.m.s/rad\n",
+           (double)id->nonparam_j_est, (double)id->nonparam_b_est);
+    printf("  idx  freq(Hz)   |G_hat|   phase(deg)  coh(g^2)  |G_param|  phase_p(deg)\n");
+    for (m = 0U; m < NONPARAM_NUM_FREQS; ++m) {
+        const double w = 2.0 * HOST_PI * (double)id->stage2_nonparam.freq_hz[m];
+        const double pmag = 1.0 / sqrt((double)id->b_live * (double)id->b_live +
+                                       (w * (double)id->j_live) * (w * (double)id->j_live));
+        const double pdeg = -atan2(w * (double)id->j_live, (double)id->b_live) *
+                            (double)RAD_TO_DEG;
+        printf("   %2u   %6.2f    %6.3f     %7.2f     %.4f     %6.3f      %7.2f\n",
+               (unsigned)(m + 1U),
+               (double)id->stage2_nonparam.freq_hz[m],
+               (double)id->stage2_nonparam.frf_mag[m],
+               (double)id->stage2_nonparam.frf_phase_deg[m],
+               (double)id->stage2_nonparam.coherence[m],
+               pmag, pdeg);
+    }
+
+    printf("[Stage 3: Parametric ISID (Double-Precision Centered LS)]\n");
+    printf("  3-param publish : J=%.6f (true %.6f, %+.2f%%) | B=%.6f (true %.6f, %+.2f%%) | bias=%+.4f | VAF3=%.2f%%\n",
+           (double)id->j_live, (double)j_true, (double)j_err_pct,
+           (double)id->b_live, (double)b_true, (double)b_err_pct,
+           (double)id->bias_live, (double)id->vaf_percent);
+    printf("  4-param ref     : C_ref=%.4f (true %.4f) | VAF4=%.2f%%\n",
+           (double)id->coulomb_nm, (double)c_true, (double)id->vaf_c4_percent);
+    printf("  Stage 2 vs 3 FRF: complex relative mismatch = %.2f%% (coh >= 0.50)\n",
+           (double)id->frf_match_err_pct);
 }
 
 int main(int argc, char **argv)
@@ -96,15 +153,7 @@ int main(int argc, char **argv)
 
         if (id.run_count != prev_runs) {
             prev_runs = id.run_count;
-            printf("Run %2u: valid=%u J=%.6f(true %.6f) B=%.6f(true %.6f) C_ref=%.4f(true %.4f) "
-                   "bias=%+.4f VAF3=%.2f%% VAF4=%.2f%% alpha=%.3f corr=%.3f sat=%u%% fail=%u fit_n=%u\n",
-                   (unsigned)id.run_count, (unsigned)id.valid,
-                   (double)id.j_live, (double)j_true,
-                   (double)id.b_live, (double)b_true,
-                   (double)id.coulomb_live, (double)c_true,
-                   (double)id.bias_live, (double)id.vaf_percent, (double)id.vaf_c4_percent,
-                   (double)id.gyro_scale, (double)id.gyro_corr,
-                   (unsigned)id.sat_pct, (unsigned)id.fail_reason, (unsigned)id.fit_n);
+            print_three_stage_report(&id, j_true, b_true, c_true);
         }
         if (id.state != prev_state) {
             if (yaw_mode) {
@@ -129,7 +178,8 @@ int main(int argc, char **argv)
         }
     }
 
-    printf("Published: J=%.6f B=%.6f C_ref=%.4f\n",
-           (double)id.j_kg_m2, (double)id.b_nm_s_rad, (double)id.coulomb_nm);
+    printf("\nPublished: J=%.6f B=%.6f C_ref=%.4f | Stage2 coh=%.4f | FRF_err=%.2f%%\n",
+           (double)id.j_kg_m2, (double)id.b_nm_s_rad, (double)id.coulomb_nm,
+           (double)id.nonparam_coherence_mean, (double)id.frf_match_err_pct);
     return (id.run_count >= 2U && id.valid == 1U) ? 0 : 1;
 }

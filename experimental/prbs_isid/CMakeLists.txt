@@ -10,7 +10,12 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     include(CTest)
 endif()
 
-add_library(prbs_isid STATIC src/prbs_isid.c)
+add_library(prbs_isid STATIC
+    src/prbs_excitation.c
+    src/nonparametric_id.c
+    src/parametric_isid.c
+    src/prbs_isid.c
+)
 target_include_directories(prbs_isid PUBLIC include)
 target_link_libraries(prbs_isid PUBLIC m)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")

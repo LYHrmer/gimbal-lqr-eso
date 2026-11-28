@@ -17,6 +17,9 @@ SOURCES = (
     "examples/stm32/yaw_periodic.c",
     "examples/stm32/gimbal_periodic.c",
     "experimental/online_rls/src/rls_shadow.c",
+    "experimental/prbs_isid/src/prbs_excitation.c",
+    "experimental/prbs_isid/src/nonparametric_id.c",
+    "experimental/prbs_isid/src/parametric_isid.c",
     "experimental/prbs_isid/src/prbs_isid.c",
 )
 

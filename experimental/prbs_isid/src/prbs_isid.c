@@ -8,7 +8,6 @@
 #error "Finite-value checks require disabling fast-math and finite-math-only"
 #endif
 
-#define PRBS_LFSR_SEED 0x7FU
 #define PRBS_DEG_TO_RAD 0.017453292519943295f
 
 static float clampf_range(float value, float low, float high)
@@ -22,18 +21,37 @@ static float clampf_range(float value, float low, float high)
     return value;
 }
 
+static PrbsExcitationConfig make_prbs_config(const PrbsIsidConfig *cfg)
+{
+    PrbsExcitationConfig pcfg;
+    memset(&pcfg, 0, sizeof(pcfg));
+    pcfg.half_clocks = cfg->prbs_half_clocks;
+    pcfg.cycles = cfg->prbs_cycles;
+    pcfg.ramp_clocks = cfg->ramp_clocks;
+    pcfg.torque_limit_nm = cfg->torque_limit_nm;
+    pcfg.loop_reaction_reserve_nm = cfg->loop_reaction_reserve_nm;
+    pcfg.amp_min_nm = cfg->prbs_amp_min_nm;
+    pcfg.amp_max_nm = cfg->prbs_amp_max_nm;
+    return pcfg;
+}
+
 static int config_valid(const PrbsIsidConfig *cfg)
 {
+    PrbsExcitationConfig pcfg;
     if (cfg == NULL) {
         return 0;
     }
     if (cfg->mode > (uint8_t)PRBS_ISID_MODE_YAW) {
         return 0;
     }
+    pcfg = make_prbs_config(cfg);
+    if (!prbs_excitation_config_valid(&pcfg) || cfg->prbs_half_clocks < 16U) {
+        return 0;
+    }
     if (!isfinite(cfg->window_s) || cfg->window_s <= 0.0f ||
+        (float)cfg->prbs_half_clocks * cfg->window_s < 1.0f ||
         !isfinite(cfg->max_step_s) || cfg->max_step_s <= 0.0f ||
         cfg->max_step_s > cfg->window_s ||
-        cfg->prbs_half_clocks == 0U || cfg->prbs_cycles == 0U ||
         !isfinite(cfg->start_min_deg) || !isfinite(cfg->start_max_deg) ||
         !isfinite(cfg->abort_min_deg) || !isfinite(cfg->abort_max_deg) ||
         !isfinite(cfg->yaw_travel_max_deg) || cfg->yaw_travel_max_deg <= 0.0f ||
@@ -41,17 +59,12 @@ static int config_valid(const PrbsIsidConfig *cfg)
         !isfinite(cfg->abort_rate_max_rad_s) ||
         cfg->abort_rate_max_rad_s <= cfg->arm_rate_max_rad_s ||
         cfg->arm_hold_cycles == 0U ||
-        !isfinite(cfg->torque_limit_nm) || cfg->torque_limit_nm <= 0.0f ||
-        !isfinite(cfg->loop_reaction_reserve_nm) ||
-        cfg->loop_reaction_reserve_nm < 0.0f ||
-        !isfinite(cfg->prbs_amp_min_nm) || !isfinite(cfg->prbs_amp_max_nm) ||
-        cfg->prbs_amp_min_nm <= 0.0f ||
-        cfg->prbs_amp_min_nm > cfg->prbs_amp_max_nm ||
-        cfg->prbs_amp_max_nm > cfg->torque_limit_nm ||
         !isfinite(cfg->j_min_kg_m2) || !isfinite(cfg->j_max_kg_m2) ||
         cfg->j_min_kg_m2 <= 0.0f || cfg->j_min_kg_m2 >= cfg->j_max_kg_m2 ||
         !isfinite(cfg->b_min_nm_s_rad) || !isfinite(cfg->b_max_nm_s_rad) ||
         cfg->b_min_nm_s_rad < 0.0f || cfg->b_min_nm_s_rad >= cfg->b_max_nm_s_rad ||
+        !isfinite(cfg->coherence_min) || cfg->coherence_min < 0.0f ||
+        cfg->coherence_min > 1.0f ||
         !isfinite(cfg->sat_frac_max) || cfg->sat_frac_max < 0.0f ||
         cfg->sat_frac_max > 1.0f ||
         cfg->min_fit_windows < 4U ||
@@ -67,28 +80,7 @@ static int config_valid(const PrbsIsidConfig *cfg)
             return 0;
         }
     }
-    if ((uint32_t)cfg->prbs_half_clocks * 2U * (uint32_t)cfg->prbs_cycles > 65535U) {
-        return 0;
-    }
     return 1;
-}
-
-static uint16_t prbs_period_clocks(const PrbsIsidConfig *cfg)
-{
-    return (uint16_t)(cfg->prbs_half_clocks * 2U);
-}
-
-static uint16_t prbs_run_clocks(const PrbsIsidConfig *cfg)
-{
-    return (uint16_t)(prbs_period_clocks(cfg) * cfg->prbs_cycles);
-}
-
-static float amp_budget(const PrbsIsidConfig *cfg, float known_torque_nm)
-{
-    const float known_abs = isfinite(known_torque_nm) ? fabsf(known_torque_nm) : 0.0f;
-    const float raw_amp =
-        0.6f * (cfg->torque_limit_nm - known_abs - cfg->loop_reaction_reserve_nm);
-    return clampf_range(raw_amp, cfg->prbs_amp_min_nm, cfg->prbs_amp_max_nm);
 }
 
 static void window_reset(PrbsIsid *id, float torque, float velocity, float enc_rad)
@@ -106,337 +98,121 @@ static void window_reset(PrbsIsid *id, float torque, float velocity, float enc_r
     id->window_time = 0.0f;
 }
 
-static void fit_reset(PrbsIsid *id)
+static void sync_nonparam_summary(PrbsIsid *id)
 {
-    uint32_t i;
-    uint32_t j;
-    id->sat_windows = 0U;
-    id->all_windows = 0U;
-    for (i = 0U; i < 4U; ++i) {
-        id->fit_nx[i] = 0.0;
-        id->fit_nxy[i] = 0.0;
-        for (j = 0U; j < 4U; ++j) {
-            id->fit_nxx[i][j] = 0.0;
-        }
-    }
-    id->fit_ny = 0.0;
-    id->fit_nyy = 0.0;
-    id->fit_count = 0U;
-    id->fit_enc2 = 0.0;
-    id->fit_enc_gyro = 0.0;
-    id->fit_gyro2 = 0.0;
-}
-
-static void fit_push(PrbsIsid *id, float delta_omega, float omega_dt,
-                     float sign_dt, float window_t, float torque_dt, float enc_dt)
-{
-    const double p[4] = {
-        (double)delta_omega,
-        (double)omega_dt,
-        (double)sign_dt,
-        (double)window_t
-    };
-    const double y = (double)torque_dt;
-    uint32_t i;
-    uint32_t j;
-
-    for (i = 0U; i < 4U; ++i) {
-        id->fit_nx[i] += p[i];
-        id->fit_nxy[i] += p[i] * y;
-        for (j = 0U; j < 4U; ++j) {
-            id->fit_nxx[i][j] += p[i] * p[j];
-        }
-    }
-    id->fit_ny += y;
-    id->fit_nyy += y * y;
-    id->fit_enc2 += (double)enc_dt * (double)enc_dt;
-    id->fit_enc_gyro += (double)enc_dt * (double)omega_dt;
-    id->fit_gyro2 += (double)omega_dt * (double)omega_dt;
-    id->fit_count++;
-}
-
-static void solve_gyro_scale(PrbsIsid *id)
-{
-    double den;
-    if (id->fit_enc2 > 1e-18) {
-        id->gyro_scale = (float)(id->fit_enc_gyro / id->fit_enc2);
-    } else {
-        id->gyro_scale = 0.0f;
-    }
-    den = sqrt(id->fit_enc2 * id->fit_gyro2);
-    id->gyro_corr = (den > 1e-18) ? (float)(id->fit_enc_gyro / den) : 0.0f;
-}
-
-static int solve_three(const PrbsIsid *id, double *j_out, double *b_out,
-                       double *d_out, double *vaf_out)
-{
-    double n;
-    double mx0;
-    double mx1;
-    double m_t;
-    double my;
-    double c00;
-    double c01;
-    double c11;
-    double r0;
-    double r1;
-    double det;
-    double jd;
-    double bd;
-    double dd;
-    double theta[4];
-    double theta_sxy = 0.0;
-    double theta_sxx_theta = 0.0;
-    double sse;
-    double sst;
-    uint32_t i;
-    uint32_t j;
-
-    if (id->fit_count < id->config.min_fit_windows) {
-        return 0;
-    }
-    n = (double)id->fit_count;
-    mx0 = id->fit_nx[0] / n;
-    mx1 = id->fit_nx[1] / n;
-    m_t = id->fit_nx[3] / n;
-    my = id->fit_ny / n;
-
-    c00 = id->fit_nxx[0][0] - n * mx0 * mx0;
-    c01 = id->fit_nxx[0][1] - n * mx0 * mx1;
-    c11 = id->fit_nxx[1][1] - n * mx1 * mx1;
-    r0 = id->fit_nxy[0] - n * mx0 * my;
-    r1 = id->fit_nxy[1] - n * mx1 * my;
-    det = c00 * c11 - c01 * c01;
-    if (!isfinite(det) || fabs(det) < 1e-18) {
-        return 0;
-    }
-
-    jd = (c11 * r0 - c01 * r1) / det;
-    bd = (c00 * r1 - c01 * r0) / det;
-    dd = (fabs(m_t) > 1e-9) ? ((my - jd * mx0 - bd * mx1) / m_t) : 0.0;
-    if (!isfinite(jd) || !isfinite(bd) || !isfinite(dd)) {
-        return 0;
-    }
-
-    theta[0] = jd;
-    theta[1] = bd;
-    theta[2] = 0.0;
-    theta[3] = dd;
-    for (i = 0U; i < 4U; ++i) {
-        theta_sxy += theta[i] * id->fit_nxy[i];
-        for (j = 0U; j < 4U; ++j) {
-            theta_sxx_theta += theta[i] * theta[j] * id->fit_nxx[i][j];
-        }
-    }
-    sse = id->fit_nyy - 2.0 * theta_sxy + theta_sxx_theta;
-    sst = id->fit_nyy - n * my * my;
-    *vaf_out = (sst > 1e-18) ? (100.0 * (1.0 - sse / sst)) : 0.0;
-    *j_out = jd;
-    *b_out = bd;
-    *d_out = dd;
-    return isfinite(*vaf_out) ? 1 : 0;
-}
-
-static int solve_3x3(double a[3][3], const double b[3], double x[3])
-{
-    double rhs[3] = {b[0], b[1], b[2]};
-    uint32_t col;
-    uint32_t row;
-    uint32_t k;
-
-    for (col = 0U; col < 3U; ++col) {
-        uint32_t piv = col;
-        double diag;
-        for (row = col + 1U; row < 3U; ++row) {
-            if (fabs(a[row][col]) > fabs(a[piv][col])) {
-                piv = row;
-            }
-        }
-        if (!isfinite(a[piv][col]) || fabs(a[piv][col]) < 1e-30) {
-            return 0;
-        }
-        if (piv != col) {
-            double tmp;
-            for (k = 0U; k < 3U; ++k) {
-                tmp = a[col][k];
-                a[col][k] = a[piv][k];
-                a[piv][k] = tmp;
-            }
-            tmp = rhs[col];
-            rhs[col] = rhs[piv];
-            rhs[piv] = tmp;
-        }
-        diag = a[col][col];
-        for (k = col; k < 3U; ++k) {
-            a[col][k] /= diag;
-        }
-        rhs[col] /= diag;
-        for (row = 0U; row < 3U; ++row) {
-            double factor;
-            if (row == col) {
-                continue;
-            }
-            factor = a[row][col];
-            if (factor == 0.0) {
-                continue;
-            }
-            for (k = col; k < 3U; ++k) {
-                a[row][k] -= factor * a[col][k];
-            }
-            rhs[row] -= factor * rhs[col];
-        }
-    }
-    for (k = 0U; k < 3U; ++k) {
-        if (!isfinite(rhs[k])) {
-            return 0;
-        }
-        x[k] = rhs[k];
-    }
-    return 1;
-}
-
-static int solve_four(const PrbsIsid *id, float *j_out, float *b_out,
-                      float *c_out, float *d_out, float *vaf_out)
-{
-    double n;
-    double mx[4];
-    double my;
-    double c[3][3];
-    double r[3];
-    double sol[3] = {0.0, 0.0, 0.0};
-    double jd;
-    double bd;
-    double cd;
-    double dd;
-    double theta[4];
-    double theta_sxy = 0.0;
-    double theta_sxx_theta = 0.0;
-    double sse;
-    double sst;
-    double vaf;
-    uint32_t i;
-    uint32_t j;
-
-    if (id->fit_count < id->config.min_fit_windows) {
-        return 0;
-    }
-    n = (double)id->fit_count;
-    for (i = 0U; i < 4U; ++i) {
-        mx[i] = id->fit_nx[i] / n;
-    }
-    my = id->fit_ny / n;
-
-    for (i = 0U; i < 3U; ++i) {
-        for (j = 0U; j < 3U; ++j) {
-            c[i][j] = id->fit_nxx[i][j] - n * mx[i] * mx[j];
-        }
-        r[i] = id->fit_nxy[i] - n * mx[i] * my;
-    }
-    if (!solve_3x3(c, r, sol)) {
-        return 0;
-    }
-    jd = sol[0];
-    bd = sol[1];
-    cd = sol[2];
-    dd = (fabs(mx[3]) > 1e-9)
-             ? ((my - jd * mx[0] - bd * mx[1] - cd * mx[2]) / mx[3])
-             : 0.0;
-
-    theta[0] = jd;
-    theta[1] = bd;
-    theta[2] = cd;
-    theta[3] = dd;
-    for (i = 0U; i < 4U; ++i) {
-        theta_sxy += theta[i] * id->fit_nxy[i];
-        for (j = 0U; j < 4U; ++j) {
-            theta_sxx_theta += theta[i] * theta[j] * id->fit_nxx[i][j];
-        }
-    }
-    sse = id->fit_nyy - 2.0 * theta_sxy + theta_sxx_theta;
-    sst = id->fit_nyy - n * my * my;
-    vaf = (sst > 1e-18) ? (100.0 * (1.0 - sse / sst)) : 0.0;
-    if (!isfinite(dd) || !isfinite(vaf)) {
-        return 0;
-    }
-
-    *j_out = (float)jd;
-    *b_out = (float)bd;
-    *c_out = (float)cd;
-    *d_out = (float)dd;
-    *vaf_out = (float)vaf;
-    return 1;
+    id->nonparam_coherence_mean = id->stage2_nonparam.coherence_mean;
+    id->nonparam_j_est = id->stage2_nonparam.nonparam_j_hf_est;
+    id->nonparam_b_est = id->stage2_nonparam.nonparam_b_lf_est;
+    id->nonparam_peak_lag = id->stage2_nonparam.peak_lag;
+    id->gyro_scale = id->stage2_nonparam.gyro_scale;
+    id->gyro_corr = id->stage2_nonparam.gyro_corr;
 }
 
 static void run_stop(PrbsIsid *id)
 {
     id->state = (uint8_t)PRBS_ISID_STATE_WAIT;
     id->prbs_nm = 0.0f;
-    id->run_clocks = 0U;
-    id->prbs_clk = 0U;
-    id->lfsr = PRBS_LFSR_SEED;
+    id->stage1_prbs.current_nm = 0.0f;
     id->seeded = 0U;
     id->arm_hold = 0U;
 }
 
 static void run_start(PrbsIsid *id)
 {
-    fit_reset(id);
-    id->run_clocks = 0U;
-    id->prbs_clk = 0U;
-    id->lfsr = PRBS_LFSR_SEED;
-    id->prbs_amp = amp_budget(&id->config, id->cur_known_nm);
-    id->prbs_nm = 0.0f;
+    const PrbsExcitationConfig pcfg = make_prbs_config(&id->config);
+
+    id->sat_windows = 0U;
+    id->all_windows = 0U;
+
+    /* Stage 1: configure PRBS excitation budget and load clock 0 for window 0 */
+    (void)prbs_excitation_init(&id->stage1_prbs, &pcfg, id->cur_known_nm);
+    id->prbs_amp_nm = id->stage1_prbs.amplitude_nm;
+    id->prbs_nm = prbs_excitation_advance(&id->stage1_prbs);
+
+    /* Stage 2: reset streaming 2-slot Welch-Hann FRF / impulse / gyro estimator
+     * with segment_s = half_clocks * window_s (5.08 s => 7 overlapping segments). */
+    (void)nonparam_id_init(&id->stage2_nonparam, id->config.window_s,
+                           (float)id->config.prbs_half_clocks * id->config.window_s);
+
+    /* Stage 3: reset parametric ISID normal equations */
+    parametric_isid_reset(&id->stage3_param);
+
     id->seeded = 0U;
+    id->window_time = 0.0f;
     id->start_angle_deg = id->cur_angle_deg;
     id->state = (uint8_t)PRBS_ISID_STATE_RUN;
 }
 
 static void run_finish(PrbsIsid *id)
 {
+    ParametricThreeResult res3;
+    ParametricFourResult res4;
     float sat_pct;
-    double j3 = 0.0;
-    double b3 = 0.0;
-    double d3 = 0.0;
-    double vaf3 = 0.0;
-    float j4 = 0.0f;
-    float b4 = 0.0f;
-    float c4 = 0.0f;
-    float d4 = 0.0f;
-    float vaf4 = 0.0f;
-    int solved;
+    int solved3;
     int solved4;
+    int coherence_ok;
     int ok;
 
-    solve_gyro_scale(id);
+    memset(&res3, 0, sizeof(res3));
+    memset(&res4, 0, sizeof(res4));
+
+    /* Stage 1 summary: DC balance & RMS power check */
+    id->prbs_mean_nm = prbs_excitation_mean_nm(&id->stage1_prbs);
+    id->prbs_rms_nm = prbs_excitation_rms_nm(&id->stage1_prbs);
+
+    /* Stage 2 finalization: impulse response, 8-bin FRF, coherence, gyro check */
+    nonparam_id_finalize(&id->stage2_nonparam);
+    sync_nonparam_summary(id);
+
     sat_pct = (id->all_windows > 0U)
                   ? (100.0f * (float)id->sat_windows / (float)id->all_windows)
                   : 100.0f;
 
-    solved = solve_three(id, &j3, &b3, &d3, &vaf3);
-    solved4 = solve_four(id, &j4, &b4, &c4, &d4, &vaf4);
-    id->coulomb_nm = solved4 ? c4 : 0.0f;
-    id->vaf_c4_percent = solved4 ? vaf4 : 0.0f;
+    /* Stage 3 solve: centered 3-param publish + 4-param Coulomb reference */
+    solved3 = parametric_isid_solve_three(&id->stage3_param,
+                                          id->config.min_fit_windows, &res3);
+    solved4 = parametric_isid_solve_four(&id->stage3_param,
+                                         id->config.min_fit_windows, &res4);
+    id->coulomb_nm = solved4 ? res4.coulomb_nm : 0.0f;
+    id->vaf_c4_percent = solved4 ? res4.vaf_percent : 0.0f;
     id->sat_pct = (uint8_t)clampf_range(sat_pct + 0.5f, 0.0f, 100.0f);
-    id->vaf_percent = solved ? (float)vaf3 : 0.0f;
-    id->fit_n = (uint16_t)((id->fit_count > 65535U) ? 65535U : id->fit_count);
+    id->vaf_percent = solved3 ? res3.vaf_percent : 0.0f;
+    id->fit_n = (uint16_t)((id->stage3_param.count > 65535U)
+                               ? 65535U
+                               : id->stage3_param.count);
 
-    ok = solved &&
-         (vaf3 >= (double)id->config.vaf_min_percent) &&
-         (j3 > (double)id->config.j_min_kg_m2) &&
-         (j3 < (double)id->config.j_max_kg_m2) &&
-         (b3 > (double)id->config.b_min_nm_s_rad) &&
-         (b3 < (double)id->config.b_max_nm_s_rad) &&
+    /* Cross-validate Stage 3 parametric model against Stage 2 non-parametric FRF */
+    if (solved3 && res3.j_kg_m2 > 0.0f && res3.b_nm_s_rad >= 0.0f) {
+        id->frf_match_err_pct = nonparam_id_compare_parametric_frf(
+            &id->stage2_nonparam, res3.j_kg_m2, res3.b_nm_s_rad, 0.5f);
+    } else {
+        id->frf_match_err_pct = -1.0f;
+    }
+
+    coherence_ok = (id->config.coherence_min <= 0.0f) ||
+                   (id->stage2_nonparam.ready != 0U &&
+                    id->nonparam_coherence_mean >= id->config.coherence_min);
+
+    ok = solved3 &&
+         coherence_ok &&
+         (res3.vaf_percent >= id->config.vaf_min_percent) &&
+         (res3.j_kg_m2 > id->config.j_min_kg_m2) &&
+         (res3.j_kg_m2 < id->config.j_max_kg_m2) &&
+         (res3.b_nm_s_rad > id->config.b_min_nm_s_rad) &&
+         (res3.b_nm_s_rad < id->config.b_max_nm_s_rad) &&
          (sat_pct <= 100.0f * id->config.sat_frac_max);
 
-    if (!solved) {
+    if (!solved3) {
         id->fail_reason = (uint8_t)PRBS_ISID_FAIL_INSUFFICIENT_OR_SINGULAR;
-    } else if (vaf3 < (double)id->config.vaf_min_percent) {
+    } else if (!coherence_ok) {
+        id->fail_reason = (uint8_t)PRBS_ISID_FAIL_LOW_COHERENCE;
+    } else if (res3.vaf_percent < id->config.vaf_min_percent) {
         id->fail_reason = (uint8_t)PRBS_ISID_FAIL_LOW_VAF;
-    } else if (!(j3 > (double)id->config.j_min_kg_m2 &&
-                 j3 < (double)id->config.j_max_kg_m2)) {
+    } else if (!(res3.j_kg_m2 > id->config.j_min_kg_m2 &&
+                 res3.j_kg_m2 < id->config.j_max_kg_m2)) {
         id->fail_reason = (uint8_t)PRBS_ISID_FAIL_INERTIA_BOUNDS;
-    } else if (!(b3 > (double)id->config.b_min_nm_s_rad &&
-                 b3 < (double)id->config.b_max_nm_s_rad)) {
+    } else if (!(res3.b_nm_s_rad > id->config.b_min_nm_s_rad &&
+                 res3.b_nm_s_rad < id->config.b_max_nm_s_rad)) {
         id->fail_reason = (uint8_t)PRBS_ISID_FAIL_DAMPING_BOUNDS;
     } else if (sat_pct > 100.0f * id->config.sat_frac_max) {
         id->fail_reason = (uint8_t)PRBS_ISID_FAIL_SATURATION;
@@ -445,9 +221,9 @@ static void run_finish(PrbsIsid *id)
     }
 
     if (ok) {
-        id->j_kg_m2 = (float)j3;
-        id->b_nm_s_rad = (float)b3;
-        id->bias_nm = (float)d3;
+        id->j_kg_m2 = res3.j_kg_m2;
+        id->b_nm_s_rad = res3.b_nm_s_rad;
+        id->bias_nm = res3.bias_nm;
         id->valid = 1U;
     } else {
         id->valid = 0U;
@@ -456,41 +232,6 @@ static void run_finish(PrbsIsid *id)
         id->run_count++;
     }
     run_stop(id);
-}
-
-static void prbs_advance(PrbsIsid *id)
-{
-    const uint16_t total = prbs_run_clocks(&id->config);
-    const uint16_t period = prbs_period_clocks(&id->config);
-    float scale = 1.0f;
-    float s;
-    float sign;
-    uint8_t fb;
-
-    if (id->config.ramp_clocks > 0U) {
-        if (id->run_clocks < id->config.ramp_clocks) {
-            scale = (float)id->run_clocks / (float)id->config.ramp_clocks;
-        } else if ((uint32_t)id->run_clocks + (uint32_t)id->config.ramp_clocks >=
-                   (uint32_t)total) {
-            const uint16_t rem =
-                (id->run_clocks < total) ? (uint16_t)(total - 1U - id->run_clocks) : 0U;
-            scale = (float)rem / (float)id->config.ramp_clocks;
-        }
-    }
-    s = ((id->lfsr & 0x40U) != 0U) ? 1.0f : -1.0f;
-    sign = (id->prbs_clk < id->config.prbs_half_clocks) ? s : -s;
-    id->prbs_nm = id->prbs_amp * scale * sign;
-
-    fb = (uint8_t)(((id->lfsr >> 6U) ^ (id->lfsr >> 5U)) & 0x01U);
-    id->lfsr = (uint8_t)((((uint32_t)id->lfsr << 1U) | (uint32_t)fb) & 0x7FU);
-    id->prbs_clk++;
-    if (id->prbs_clk >= period) {
-        id->prbs_clk = 0U;
-        id->lfsr = PRBS_LFSR_SEED;
-    } else if (id->prbs_clk == id->config.prbs_half_clocks) {
-        id->lfsr = PRBS_LFSR_SEED;
-    }
-    id->run_clocks++;
 }
 
 static int angle_outside_abort_band(const PrbsIsid *id, float angle_deg)
@@ -544,8 +285,6 @@ static void gate_step(PrbsIsid *id, float velocity)
             fabsf(velocity) > id->config.abort_rate_max_rad_s) {
             run_stop(id);
             id->valid = 0U;
-        } else if (id->run_clocks >= prbs_run_clocks(&id->config)) {
-            run_finish(id);
         }
     } else {
         if (id->config.mode == (uint8_t)PRBS_ISID_MODE_PITCH) {
@@ -591,6 +330,7 @@ PrbsIsidConfig prbs_isid_default_pitch_config(void)
     cfg.j_max_kg_m2 = 0.08f;
     cfg.b_min_nm_s_rad = 0.05f;
     cfg.b_max_nm_s_rad = 2.0f;
+    cfg.coherence_min = 0.50f;
     cfg.sat_frac_max = 0.05f;
     cfg.min_fit_windows = 100U;
     cfg.vaf_min_percent = 80.0f;
@@ -608,6 +348,7 @@ PrbsIsidConfig prbs_isid_default_yaw_config(void)
 int prbs_isid_init(PrbsIsid *id, const PrbsIsidConfig *config)
 {
     PrbsIsidConfig copy;
+    PrbsExcitationConfig pcfg;
     if (id == NULL) {
         return 0;
     }
@@ -620,7 +361,12 @@ int prbs_isid_init(PrbsIsid *id, const PrbsIsidConfig *config)
     id->config = copy;
     id->enable = 1U;
     id->state = (uint8_t)PRBS_ISID_STATE_IDLE;
-    id->lfsr = PRBS_LFSR_SEED;
+    id->frf_match_err_pct = -1.0f;
+    pcfg = make_prbs_config(&copy);
+    (void)prbs_excitation_init(&id->stage1_prbs, &pcfg, 0.0f);
+    (void)nonparam_id_init(&id->stage2_nonparam, copy.window_s,
+                           (float)copy.prbs_half_clocks * copy.window_s);
+    parametric_isid_reset(&id->stage3_param);
     id->initialized = 1U;
     return 1;
 }
@@ -663,6 +409,7 @@ void prbs_isid_update(PrbsIsid *id, float torque_nm, float gyro_rad_s,
 {
     float enc_rad;
     float sign_now;
+    uint8_t was_running;
 
     if (id == NULL || id->initialized != 1U ||
         id->config.mode == (uint8_t)PRBS_ISID_MODE_DISABLED) {
@@ -695,48 +442,77 @@ void prbs_isid_update(PrbsIsid *id, float torque_nm, float gyro_rad_s,
     id->last_sign = sign_now;
     id->last_enc_rad = enc_rad;
 
+    was_running = (id->state == (uint8_t)PRBS_ISID_STATE_RUN) ? 1U : 0U;
     gate_step(id, gyro_rad_s);
 
-    if (id->window_time < id->config.window_s) {
+    /* Fresh transition into RUN: align Window 0 cleanly with PRBS clock 0. */
+    if (was_running == 0U && id->state == (uint8_t)PRBS_ISID_STATE_RUN) {
+        window_reset(id, torque_nm, gyro_rad_s, enc_rad);
+        return;
+    }
+
+    /* Stage 2 control-rate Welch-Hann FRF accumulation during active RUN. */
+    if (id->state == (uint8_t)PRBS_ISID_STATE_RUN) {
+        const uint8_t prev_segments = id->stage2_nonparam.segments_completed;
+        nonparam_id_push_sample(&id->stage2_nonparam, id->prbs_nm,
+                                torque_nm, gyro_rad_s, dt_s);
+        if (id->stage2_nonparam.segments_completed != prev_segments) {
+            nonparam_id_finalize(&id->stage2_nonparam);
+            sync_nonparam_summary(id);
+        }
+    }
+
+    /* 10 us rounding tolerance prevents 40*0.001f (0.039999988f) slipping to 41 ms. */
+    if (id->window_time + 1e-5f < id->config.window_s) {
         return;
     }
 
     if (id->state == (uint8_t)PRBS_ISID_STATE_RUN) {
         const float sat_thresh = 0.98f * id->config.torque_limit_nm;
         const int saturated = (torque_nm >= sat_thresh) || (torque_nm <= -sat_thresh);
+        const float active_prbs_nm = id->prbs_nm;
+        const float omega_avg_rad_s = id->sum_velocity_dt / id->window_time;
+
         if (id->all_windows != UINT16_MAX) {
             id->all_windows++;
         }
+
+        /* Stage 2 window-rate impulse response & gyro/encoder self-check */
+        nonparam_id_push_window(&id->stage2_nonparam, active_prbs_nm,
+                                omega_avg_rad_s, id->sum_enc_rad,
+                                id->sum_velocity_dt);
+
+        /* Stage 3: push unsaturated windows into ISID normal equations */
         if (saturated) {
             if (id->sat_windows != UINT16_MAX) {
                 id->sat_windows++;
             }
         } else {
-            double j3 = 0.0;
-            double b3 = 0.0;
-            double d3 = 0.0;
-            double vaf3 = 0.0;
-            float j4 = 0.0f;
-            float b4 = 0.0f;
-            float c4 = 0.0f;
-            float d4 = 0.0f;
-            float vaf4 = 0.0f;
+            ParametricThreeResult res3;
+            ParametricFourResult res4;
 
-            fit_push(id, id->sum_delta_velocity, id->sum_velocity_dt,
-                     id->sum_sign_dt, id->window_time, id->sum_torque_dt,
-                     id->sum_enc_rad);
-            solve_gyro_scale(id);
-            if (solve_three(id, &j3, &b3, &d3, &vaf3)) {
-                id->j_live = (float)j3;
-                id->b_live = (float)b3;
-                id->bias_live = (float)d3;
-                id->vaf_live = (float)vaf3;
+            parametric_isid_push(&id->stage3_param, id->sum_delta_velocity,
+                                 id->sum_velocity_dt, id->sum_sign_dt,
+                                 id->window_time, id->sum_torque_dt);
+            if (parametric_isid_solve_three(&id->stage3_param,
+                                            id->config.min_fit_windows, &res3)) {
+                id->j_live = res3.j_kg_m2;
+                id->b_live = res3.b_nm_s_rad;
+                id->bias_live = res3.bias_nm;
+                id->vaf_live = res3.vaf_percent;
             }
-            if (solve_four(id, &j4, &b4, &c4, &d4, &vaf4)) {
-                id->coulomb_live = c4;
+            if (parametric_isid_solve_four(&id->stage3_param,
+                                           id->config.min_fit_windows, &res4)) {
+                id->coulomb_live = res4.coulomb_nm;
             }
         }
-        prbs_advance(id);
+
+        /* Stage 1: finish after last window or advance to next PRBS clock */
+        if (prbs_excitation_finished(&id->stage1_prbs)) {
+            run_finish(id);
+        } else {
+            id->prbs_nm = prbs_excitation_advance(&id->stage1_prbs);
+        }
     }
 
     window_reset(id, torque_nm, gyro_rad_s, enc_rad);
