@@ -1,6 +1,6 @@
 # 模型辨识与参数整定
 
-[项目首页](../README.md) · [文档导航](README.md) · [RLS 实验工程](../experimental/online_rls/README.md)
+[项目首页](../README.md) · [文档导航](README.md) · [PRBS-ISID 批量辨识](../experimental/prbs_isid/README.md) · [RLS 实验工程](../experimental/online_rls/README.md)
 
 本项目以实际机构的模型指导整定。电机型号相同，不代表惯量、阻尼、延迟或重力负载相同。建议流程为：**校准与采集 → 辨识候选模型 → 独立验证 → 模型族上的整定 → 冻结配置 → STM32 实验**。
 

@@ -21,7 +21,26 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-dev
       - name: Compile Cortex-M4F C library and STM32 adapter
-        run: python3 tools/check_arm_build.py --newlib-include /usr/include/newlib --include-experimental-rls --report build/ci-arm-compile.json
+        run: python3 tools/check_arm_build.py --newlib-include /usr/include/newlib --include-experimental-rls --include-experimental-prbs-isid --report build/ci-arm-compile.json
+  prbs-isid-experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build standalone PRBS-ISID module and run host tests
+        run: |
+          cmake -S experimental/prbs_isid -B build-prbs-isid -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-prbs-isid -j 2
+          ctest --test-dir build-prbs-isid --output-on-failure
+          ./build-prbs-isid/host_id_check pitch 1.0 0.0 0.06 0.25 0.035
+          ./build-prbs-isid/host_id_check yaw 1.0 0.0 0.00 0.24 0.038
+      - name: Check PRBS-ISID with address and undefined behavior sanitizers
+        run: |
+          cmake -S experimental/prbs_isid -B build-prbs-isid-sanitize -DCMAKE_BUILD_TYPE=Debug -DYAW_SANITIZERS=ON
+          cmake --build build-prbs-isid-sanitize -j 2
+          ctest --test-dir build-prbs-isid-sanitize --output-on-failure
   online-rls-experiment:
     runs-on: ubuntu-latest
     timeout-minutes: 10

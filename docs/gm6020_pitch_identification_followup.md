@@ -10,7 +10,7 @@
 
 ## 1. 本次新增了什么
 
-相对早期归档，`Utils/MotorRLS.cpp` 被重写为完整的 Pitch 在线辨识模块：7 级 LFSR 生成 PRBS 激励，对 `τ=J·ω̇+B·ω` 做窗口积分避免直接微分带噪角速度（积分形式辨识，ISID），再用双精度、去均值处理的批量最小二乘求 J/B。这替代了原来的 `RLS<2>` 逐拍递推——用户已经验证过那套递推在单精度下不收敛，放弃了。
+相对早期归档，`Utils/MotorRLS.cpp` 被重写为完整的 Pitch 在线辨识模块：7 级 LFSR 生成 PRBS 激励，对 `τ=J·ω̇+B·ω` 做窗口积分避免直接微分带噪角速度（积分形式辨识，ISID），再用双精度、去均值处理的批量最小二乘求 J/B。这替代了原来的 `RLS<2>` 逐拍递推——用户已经验证过那套递推在单精度下不收敛，放弃了。该模块的脱敏纯 C11 独立版本与 PC 端闭环验证 harness 现已收入 [experimental/prbs_isid](../experimental/prbs_isid/README.md)。
 
 辨识开关 `PITCH_ID_ENABLE` 默认为 0，此归档本身仍是遥控/比赛固件：`ApplyPrbs()` 原样返回输入力矩、`UpdateRLS` 空操作、`PrbsActive()` 恒为 `false`。辨识模块只在专门编译的调试固件里生效；真正写回主控制链路、影响遥控固件行为的，是 `gimbal.cpp`/`LQR.cpp` 里被辨识结果更新过的常量（见下节）。
 

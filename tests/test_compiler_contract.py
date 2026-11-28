@@ -17,6 +17,7 @@ SOURCES = (
     "examples/stm32/yaw_periodic.c",
     "examples/stm32/gimbal_periodic.c",
     "experimental/online_rls/src/rls_shadow.c",
+    "experimental/prbs_isid/src/prbs_isid.c",
 )
 
 
@@ -33,6 +34,7 @@ class CompilerContractTests(unittest.TestCase):
                          "-I", str(ROOT / "include"),
                          "-I", str(ROOT / "examples/stm32"),
                          "-I", str(ROOT / "experimental/online_rls/include"),
+                         "-I", str(ROOT / "experimental/prbs_isid/include"),
                          "-c", str(ROOT / source),
                          "-o", str(Path(directory) / "probe.o")],
                         capture_output=True, text=True, check=False,

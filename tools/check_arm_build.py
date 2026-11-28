@@ -50,6 +50,36 @@ def compile_experimental_rls(compiler, flags, output):
     }
 
 
+def compile_experimental_prbs_isid(compiler, flags, output):
+    """Compile separately; keep bench PRBS-ISID code out of both motor archives."""
+    experiment = ROOT/"experimental/prbs_isid"
+    source = experiment/"src/prbs_isid.c"
+    target = output/"prbs_isid.o"
+    experimental_flags = [*flags, "-I", str(experiment/"include"), "-fstack-usage"]
+    subprocess.run([str(compiler), *experimental_flags, "-c", str(source),
+                    "-o", str(target)], check=True)
+    check_arm_object(target)
+    stack_usage = []
+    for line in target.with_suffix(".su").read_text().splitlines():
+        location, size, qualifier = line.rsplit("\t", 2)
+        stack_usage.append({"function": location.rsplit(":", 1)[-1],
+                            "bytes": int(size), "qualifier": qualifier})
+    if not stack_usage:
+        raise RuntimeError("PRBS-ISID compiler emitted no stack-usage entries")
+    source_names = ("src/prbs_isid.c", "include/prbs_isid.h")
+    return {
+        "passed": True,
+        "scope": "Separate experimental object only; no archive integration or STM32 execution. "
+                 "Stack entries are compiler estimates per function, not a call-chain/WCET bound.",
+        "flags": experimental_flags,
+        "object": {"name": target.name, "bytes": target.stat().st_size,
+                   "sha256": hashlib.sha256(target.read_bytes()).hexdigest()},
+        "stack_usage": stack_usage,
+        "source_sha256": {name: hashlib.sha256((experiment/name).read_bytes()).hexdigest()
+                          for name in source_names},
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cc", default="arm-none-eabi-gcc")
@@ -59,6 +89,8 @@ def main():
     parser.add_argument("--report", type=Path, default=ROOT/"results/arm_compile.json")
     parser.add_argument("--include-experimental-rls", action="store_true",
                         help="Also compile the separate shadow RLS object and report stack usage")
+    parser.add_argument("--include-experimental-prbs-isid", action="store_true",
+                        help="Also compile the separate bench PRBS-ISID object and report stack usage")
     args = parser.parse_args()
     compiler = shutil.which(args.cc)
     if compiler is None:
@@ -119,6 +151,8 @@ def main():
         "source_sha256": {name: hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in source_names}}
     if args.include_experimental_rls:
         result["experimental_rls"] = compile_experimental_rls(compiler, flags, args.output)
+    if args.include_experimental_prbs_isid:
+        result["experimental_prbs_isid"] = compile_experimental_prbs_isid(compiler, flags, args.output)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(result, indent=2)+"\n")
     print(json.dumps({key: result[key] for key in ("passed", "target", "compiler", "object_count", "scope")}, indent=2))
