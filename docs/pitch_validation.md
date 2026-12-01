@@ -23,11 +23,11 @@ Pitch 已有独立的真实 C 调用仿真；重力、非零平衡角、机械�
 
 机械模型为：
 
-\[
+$$
 J\ddot\theta = \tau_\mathrm{motor}-B\dot\theta
 -C\tanh(\dot\theta/v_c)-G(\theta)+\tau_\mathrm{external},
 \qquad G(\theta)=A\cos\theta+B_g\sin\theta.
-\]
+$$
 
 这里的正角度和正力矩均表示抬起云台，零角度指水平。主工况取 A=0.45 N·m、B_g=0.10 N·m，重力幅值约 0.461 N·m，对应质量与偏心距离乘积约 0.047 kg·m。这是用于覆盖非平衡负载的示例，不能称为 RoboMaster 云台的典型测量参数。J=0.039 kg·m²、粘性阻尼 B=0.30 N·m·s/rad 沿用教学模型，另有 0.06 N·m 平滑库仑摩擦和 +0.05 N·m 外扰。
 

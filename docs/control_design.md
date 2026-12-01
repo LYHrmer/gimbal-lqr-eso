@@ -4,9 +4,9 @@
 
 本节先说明不含重力与多轴耦合的单轴基础模型。Pitch 重力和宿主已知负载在此基础上接入，见 [Pitch 接入](pitch_integration.md)；串联关节的坐标与耦合责任见 [多轴接入](multiaxis_integration.md)。
 
-\[
+$$
 J\ddot\theta=\tau-B\dot\theta-\tau_c\tanh(\dot\theta/v_c)+d.
-\]
+$$
 
 `J` 为输出轴等效惯量 kg·m²，`B` 为黏性阻尼 N·m·s/rad，`τc` 为摩擦幅值 N·m，`vc` 为过零平滑速度 rad/s，`d` 为未建模残余扰动力矩 N·m。真实负载变化、执行器滞后、命令与实际力矩差异会进入残差。电机型号相同不能确定 `J/B`。
 
@@ -14,10 +14,10 @@ J\ddot\theta=\tau-B\dot\theta-\tau_c\tanh(\dot\theta/v_c)+d.
 
 未限幅控制力矩：
 
-\[
+$$
 \tau_* = J\alpha_r+B\omega_r+\tau_c\tanh(\omega_r/v_c)
          +K_\theta e_\theta+K_\omega e_\omega+u_I+u_D.
-\]
+$$
 
 `src/yaw_controller.c` 中 `feedforward_nm`、`feedback_nm`、`integral_nm`、`compensation_nm` 对应上述四部分。最终输出经过限幅，不能将 `τ*` 作为观测器实际输入。
 
@@ -35,9 +35,9 @@ J\ddot\theta=\tau-B\dot\theta-\tau_c\tanh(\dot\theta/v_c)+d.
 
 `velocity_error_filter_tau_s=0` 时直接使用原始速度误差。正值 `τf` 启用一阶滤波，令 `α=1−exp(−h/τf)`：
 
-\[
+$$
 e_{\omega,f,k}=(1-\alpha)e_{\omega,f,k-1}+\alpha(\omega_{r,k}-\omega_{meas,k}).
-\]
+$$
 
 反馈项变为 `Kω·eω,f`，输出 `velocity_error_rad_s` 记录真正参与控制的滤后误差。初始化/复位后的第一帧用当前原始误差同步状态，故障清除历史。系数使用本次实际 `h` 计算，不能在周期变化时沿用固定系数。
 
@@ -47,28 +47,28 @@ e_{\omega,f,k}=(1-\alpha)e_{\omega,f,k-1}+\alpha(\omega_{r,k}-\omega_{meas,k}).
 
 观察状态 `z=[θhat,ωhat,dhat]`，第三状态直接使用 N·m，避免把扰动加速度与力矩混用。上一时刻测得的速度用于扣除名义阻尼和摩擦，形成已知保持输入：
 
-\[
+$$
 u_k^{net}=\tau_{k-1}^{cmd}-B\omega_{k-1}
           -\tau_c\tanh(\omega_{k-1}/v_c).
-\]
+$$
 
 默认使用上周期**最终受限命令**。只有具备时间对齐的前一控制区间平均执行器力矩时，才能启用 `applied_torque_valid` 替代该输入；单次电机反馈估计不能自动视为区间平均值。
 
 对采样间隔 `h`，预测为：
 
-\[
+$$
 \hat\theta^- = \hat\theta+h\hat\omega+\frac{h^2}{2J}(u_k^{net}+\hat d),\quad
 \hat\omega^- = \hat\omega+\frac hJ(u_k^{net}+\hat d),\quad
 \hat d^- = \hat d.
-\]
+$$
 
 创新 `ε=θmeas−θhat⁻`，校正 `z=z⁻+Lε`。令 `p=exp(−ωₒh)`：
 
-\[
+$$
 L_1=1-p^3,\qquad
 L_2=\frac{3(1-p)^2(1+p)}{2h},\qquad
 L_3=\frac{J(1-p)^3}{h^2}.
-\]
+$$
 
 冻结已知输入且没有限幅时，`(I−LC)Ad` 的特征多项式正好是 `(λ−p)³`。代码用 `expm1f` 计算小量 `1−exp(−ωₒh)`，避免小步长下的消减误差。配置仍限制 `ωₒ·dt_max≤1`，为采样分辨率保留约束。
 
@@ -84,12 +84,12 @@ L_3=\frac{J(1-p)^3}{h^2}.
 
 积分状态直接以 N·m 保存：
 
-\[
+$$
 u_I^*=\operatorname{clip}(u_I+K_ie_\theta h,\pm I_{max}),
 \quad
 u_I^{next}=\operatorname{clip}\left[u_I^*+
 (1-e^{-k_{aw}h})(\tau_{cmd}-\tau_*),\pm I_{max}\right].
-\]
+$$
 
 反算使用最终 `τcmd`，因此也覆盖 slew 的影响。`output.integral_nm` 记录本周期真正参与求和的 `uI*`，内部状态保存下周期的 `uI_next`；两者可能不同。抗饱和限制无效积累，不等价于保证所有受限参考都无超调。
 

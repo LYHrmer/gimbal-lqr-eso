@@ -41,16 +41,16 @@ RLS 位于 `experimental/`，默认不构建、不链接到电机控制库。在
 
 其他轴固定、坐标一致时，可从下面的单轴模型开始：
 
-```math
+$$
 \tau_a=J\dot\omega+b\omega+f_c\tanh(\omega/v_c)
        +g_c\cos\theta_g+g_s\sin\theta_g+\tau_0.
-```
+$$
 
 第一版宜先标定重力与摩擦，再在线拟合 `J/b`。已知项从标签中扣除，用同一积分窗口构造：
 
-```math
+$$
 \int(\tau_a-\tau_{known})dt=J\Delta\omega+b\Delta\theta.
-```
+$$
 
 积分减轻直接差分的噪声问题，但不消除闭环偏差、回归量测量误差或时间错位。窗口过长覆盖完整周期时，`Delta omega` 可能趋近零，反而失去惯量信息；邻接窗口也可能共享带噪声端点。
 

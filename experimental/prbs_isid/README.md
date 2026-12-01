@@ -38,7 +38,7 @@
 
 | 文件 | 所属阶段 | 用途 |
 | --- | --- | --- |
-| [include/prbs_excitation.h](include/prbs_excitation.h) / [src/prbs_excitation.c](src/prbs_excitation.c) | **Stage 1：PRBS 激励** | 7 级反码重复 LFSR（$x^7+x^6+1$，254 拍零直流周期）、动态力矩幅度预算、起停斜坡、均值/RMS 自检 |
+| [include/prbs_excitation.h](include/prbs_excitation.h) / [src/prbs_excitation.c](src/prbs_excitation.c) | **Stage 1：PRBS 激励** | 7 级反码重复 LFSR（ $x^7+x^6+1$，254 拍零直流周期）、动态力矩幅度预算、起停斜坡、均值/RMS 自检 |
 | [include/nonparametric_id.h](include/nonparametric_id.h) / [src/nonparametric_id.c](src/nonparametric_id.c) | **Stage 2：非参数辨识** | 零环形缓冲区双槽 50% 重叠 Welch-Hann 间接闭环频响 $\hat{G}(j\omega)=S_{r\omega}/S_{r\tau}$（0.40–5.80 Hz 共 8 频点）、相干度 $\gamma^2_{r\omega}(\omega)$、逆频响粗估 $J/B$、16 阶闭环脉冲响应 $h_{r\to\omega}[l]$、陀螺/编码器自检、参数-非参数复频响交叉比对 |
 | [include/parametric_isid.h](include/parametric_isid.h) / [src/parametric_isid.c](src/parametric_isid.c) | **Stage 3：参数辨识** | 积分形式回归方程双精度法方程累加、中心化三参发布解 $(J, B, d, \text{VAF}_3)$ 与四参参考解 $(J, B, C, d, \text{VAF}_4)$ |
 | [include/prbs_isid.h](include/prbs_isid.h) / [src/prbs_isid.c](src/prbs_isid.c) | **三阶段统一流水线** | 组合 Stage 1→2→3，管理 Pitch/Yaw 安全限位状态机、40 ms 一窗一拍梯形积分、饱和剔除与 6 重质量门 |
@@ -154,7 +154,7 @@ if (parametric_isid_solve_three(&est, 100U, &r3)) {
 | **Stage 1** | `g_id.prbs_amp_nm` / `prbs_mean_nm` / `prbs_rms_nm` | 动态力矩预算幅度、实发均值（应接近 0）与有效激励 RMS |
 | **Stage 2** | `g_id.nonparam_coherence_mean` / `nonparam_peak_lag` | 8 频点平均相干度 $\gamma^2_{r\omega} \in [0,1]$（默认门限 $\ge 0.50$）与闭环脉冲响应峰值延迟（窗数） |
 | **Stage 2** | `g_id.nonparam_j_est` / `nonparam_b_est` | 不经回归、直接由逆频响 $1/\hat{G}(j\omega)=B+j\omega J$ 读出的模型无关 $J/B$ 粗估 |
-| **Stage 2** | `g_id.gyro_scale` / `gyro_corr` | 陀螺 vs 编码器一致性自检；$|\alpha|\approx 1, |\text{corr}|\approx 1$ 表示速度通道无衰减 |
+| **Stage 2** | `g_id.gyro_scale` / `gyro_corr` | 陀螺 vs 编码器一致性自检； $\lvert\alpha\rvert\approx 1, \lvert\text{corr}\rvert\approx 1$ 表示速度通道无衰减 |
 | **Stage 2** | `g_id.stage2_nonparam.frf_mag[0..7]` / `frf_phase_deg[0..7]` / `coherence[0..7]` | 0.40–5.80 Hz 共 8 个频点的完整非参数 Bode 数据，可直接导出画图 |
 | **Stage 3** | `g_id.j_kg_m2` / `b_nm_s_rad` / `bias_nm` / `vaf_percent` | 通过 6 重质量门后的三参发布值与拟合优度（默认门槛 $\text{VAF}_3 \ge 80\%$） |
 | **Stage 3** | `g_id.coulomb_nm` / `vaf_c4_percent` | 四参估计的库仑摩擦 $C$，**仅供参考**（实机四参易因共线性将 $B$ 拟负，不用于发布增益） |
