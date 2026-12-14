@@ -2,19 +2,21 @@
   <img src="docs/assets/project-banner.svg" alt="LQR + ESO：面向 STM32 的双轴云台控制，支持 GM6020 与 DM4310" width="100%">
 </p>
 
-# 云台控制器 · LQR + ESO
+# LQR + ESO 双轴云台
 
-**从模型辨识、离散控制设计，到 STM32 云台上的力矩输出。**
+面向 STM32 的 RoboMaster 云台控制库，支持 Yaw（偏航）和 Pitch（俯仰）两轴，以及 GM6020 电流模式和 DM4310 MIT 模式。
 
-面向 RoboMaster 云台的 C11 控制器库，支持 **Yaw / Pitch、GM6020 电流模式与 DM4310 MIT 模式**。手瞄、自瞄共用控制内核，Python 负责离线设计和仿真。
+手瞄、自瞄共用 **C11 控制内核**。Python 负责离线设计，仿真时直接调用同一套 C 代码。整车固件由宿主工程提供。
 
 [![软件测试与 ARM 编译](https://github.com/LYHrmer/gimbal-lqr-eso/actions/workflows/ci.yml/badge.svg)](https://github.com/LYHrmer/gimbal-lqr-eso/actions/workflows/ci.yml) [![C11](https://img.shields.io/badge/C-11-00599C)](include/yaw_controller.h) [![MIT License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-[**快速开始**](#先在电脑上跑通) · [**实机进展**](#实机进展) · [**移植指南**](docs/firmware_porting.md) · [**验证结果**](#验证结果怎么读) · [**全部文档**](docs/README.md)
+[快速开始](#先在电脑上跑通) · [实机进展](#实机进展) · [仿真结果](#验证结果怎么读) · [文档导航](docs/README.md)
 
 ## 实机进展
 
-**GM6020 Pitch 已在用户整机上实际可用。** 下图来自用户提供的部分调试记录，点击可查看原图；完整配置与说明收录于[实机图册](docs/hardware_debug_screenshots_20261007.md)。
+**下游 C++ 固件**　2026-10-07，整机使用者确认 GM6020 Pitch 已实际可用。下图来自不同工况的调试记录，不能据此比较控制精度。[整机核查记录](docs/porting_review_20261007.md)
+
+**公开 C11 内核**　已完成软件回归、[合成仿真](#验证结果怎么读)和 Cortex-M4F 编译检查，尚无硬件 A/B 对照报告。
 
 <table>
   <tr>
@@ -31,19 +33,11 @@
   </tr>
 </table>
 
-实机可用状态由用户于 **2026-10-07** 确认；已核查整机使用下游 C++ 实现。公开 C 内核目前完成软件回归和 Cortex-M4F 编译检查，尚无该内核的硬件 A/B 报告。这批截图保存调试过程，不作为同轨迹性能对照；详见[移植核查记录](docs/porting_review_20261007.md)。
-
 [查看全部 14 张原图与配置 →](docs/hardware_debug_screenshots_20261007.md) · [在线辨识与实机视频 →](docs/gm6020_pitch_identification_followup.md)
 
 ## 项目提供什么
 
 控制结构为 **动力学前馈 + 离散 LQR 反馈 + 残余扰动 ESO + 可选抗饱和积分**。输入参考与反馈，输出总力矩，交由协议层编码。设计与公式见[控制模型](docs/control_design.md)。
-
-[算法与代码复核（2026-10-16）](docs/algorithm_review_20261016.md)：新增 60 次 Yaw 反馈时序试验，明确 500 Hz 反馈下的 ESO 退化边界；修复首个故障原因被覆盖的问题，并记录一项未采用的数值优化候选。
-
-[两轴反馈时序与 Pitch 诊断（2026-10-17）](docs/feedback_review_20261017.md)：补齐 240 次两轴异步采样、传输抖动与丢帧试验，以及 78 次 GM Pitch 消融；源时刻 ESO 候选因部分工况退步被拒绝，正式控制参数保持不变。
-
-[协议约束下的 Pitch 参数实验](experimental/pitch_eso/README.md)：核对 GM6020 原生 CAN 的角度/RPM 量化与同帧时序，增加 JSON 与 C 解码器一致性检查；189 次固定网格试验未筛出更优候选，保留正式参数及原验收结果。
 
 | 层次 | 已提供的能力 |
 | --- | --- |
@@ -51,9 +45,18 @@
 | **Yaw / Pitch** | 连续角度；Pitch 重力与机械行程独立处理，支持宿主自定义重力曲线 |
 | **电机与工程接入** | 两种协议适配、CMake 接入入口、STM32 周期示例；宿主保留任务、模式与唯一 CAN 发送者 |
 | **离线验证** | Python 调用真实 C 内核，覆盖跟踪、扰动、失配、延迟及故障回归 |
-| **可选实验** | 在线 RLS 默认关闭，只输出候选参数；数据窗口与激励判断目前运行在 Python |
+| **可选实验** | 在线 RLS 和 PRBS-ISID 都是独立实验，默认构建不包含这两个模块 |
 
-三轴扩展已有独立实例与角度助手；大 Yaw → 小 Yaw → Pitch 协调层及耦合闭环仍待实现，见[多轴说明](docs/multiaxis_integration.md)。仓库提供控制库和接入示例，整车固件沿用宿主工程。
+三轴扩展已有独立实例与角度助手。大 Yaw → 小 Yaw → Pitch 协调层及三轴耦合闭环仍待实现，见[多轴说明](docs/multiaxis_integration.md)。
+
+<details>
+<summary>历次复核与实验记录</summary>
+
+- [2026-10-16 · 算法与代码复核](docs/algorithm_review_20261016.md) 记录了 60 次 Yaw 反馈时序试验中 500 Hz 反馈下的退化工况、首个故障原因被覆盖的问题及其修复，以及一项未采用的数值优化方案。
+- [2026-10-17 · 两轴反馈时序与 Pitch 诊断](docs/feedback_review_20261017.md) 包括 240 次两轴异步采样、传输抖动与丢帧试验，以及 78 次 GM Pitch 消融。源时刻 ESO 方案在部分工况下表现退步，正式参数保持不变。
+- [协议约束下的 Pitch 参数实验](experimental/pitch_eso/README.md) 核对了 GM6020 原生 CAN 的角度与转速量化、同帧时序及 JSON 与 C 解码器的一致性。189 次固定网格试验中没有候选通过筛选，原参数和验收结论保持不变。
+
+</details>
 
 ## 选择电机
 
@@ -86,20 +89,25 @@ Python 环境、两种电机的仿真和固定原版 C 对照命令见 [快速�
 
 ## 模型辨识与参数整定
 
+**“小幅”指几度？闭环带宽能决定激励频带吗？** [幅值与频带](docs/system_identification.md#幅值与频带) 区分了输入幅值与实际摆幅，也解释了模型的目标频带和已验证范围有什么区别。
+
 先校准力矩标度、时序和机构坐标，再估计每轴的惯量、阻尼、摩擦与 Pitch 重力。现有 LQR 工具可接收辨识后的 `J/B/dt`；权重、ESO 带宽和积分仍需经过独立闭环验证。
 
 [辨识与整定总览](docs/system_identification.md) 解释数据怎样变成模型，以及哪些工作已经实现。实机操作先选下面对应的一行：
 
-| 使用哪种电机 | 从哪里开始 | 数据与标度重点 |
-| --- | --- | --- |
-| **GM6020 电流模式** | [6020 辨识步骤](docs/gm6020_identification.md) → [Rudder 数据模板](examples/gm6020_rudder_template/README.md) | 电流反馈原码；先核准反馈比例和转矩常数，命令比例不能直接代用 |
-| **DM4310 MIT 模式** | [4310 辨识步骤](docs/dm4310_identification.md) → [MIT 数据模板](examples/dm4310_identification_template/README.md) | 位置/速度/转矩回读；先核准 PMAX/VMAX/TMAX，转矩回读不等于轴端实测 |
+| 辨识文档与数据模板 | 数据与标度重点 |
+| --- | --- |
+| [GM6020 电流模式](docs/gm6020_identification.md)<br>[Rudder 数据模板](examples/gm6020_rudder_template/README.md) | 电流反馈原码；先核准反馈比例和转矩常数，命令比例不能直接代用 |
+| [DM4310 MIT 模式](docs/dm4310_identification.md)<br>[MIT 数据模板](examples/dm4310_identification_template/README.md) | 位置/速度/转矩回读；先核准 PMAX/VMAX/TMAX，转矩回读不等于轴端实测 |
 
 两条路径都按 **核准信号与标度 → Yaw/Pitch 分步辨识 → 独立验证 → 整定控制器** 进行。Rudder 模板专门对应已核对的两轴 GM6020 工程；其他宿主需重新映射取样点。模板的字段来源见 [实机数据留存](docs/test_data_recording.md)。
 
-[板端三阶段 PRBS-ISID 辨识实验](experimental/prbs_isid/README.md) 提供脱敏后的纯 C11 三阶段 20 秒台架在线辨识模块（Stage 1 反码重复 PRBS 激励 → Stage 2 流式 Welch-Hann 频响/相干度/脉冲响应非参数体检 → Stage 3 双精度中心化 ISID 参数辨识与频域复核，附 PC 闭环 harness）；[在线 RLS 实验](experimental/online_rls/README.md) 可验证 C 候选参数递推，[数值验证与反例](results/online_rls/README.md) 同时保留噪声、时序错位和标度错误造成的偏差。
+### 两个实验模块
 
-完整实测日志前端、实测参数导出、自动整定与运行中增益切换尚未实现。辨识得到的候选参数仍需独立轨迹和闭环检验：**参数拟合成功不等于控制性能改善**。
+- [PRBS-ISID](experimental/prbs_isid/README.md) 是独立的 C11 台架实验，包含 PRBS 激励、非参数分析和 ISID 参数辨识三个阶段，附电脑端闭环测试程序。
+- [在线 RLS](experimental/online_rls/README.md) 由 C 估计器递推候选参数，Python 负责数据窗口和激励判断。[数值验证与反例](results/online_rls/README.md) 记录了噪声、时序错位和标度错误造成的偏差。
+
+**拟合误差小，能说明控制效果更好吗？** 仅凭拟合结果还无法判断。模型预测和闭环性能需要分别验证。完整实测日志前端、实测参数导出、自动整定与运行中增益切换尚未实现。
 
 ## 接入 STM32
 
@@ -143,19 +151,38 @@ flowchart LR
 
 ## 验证结果怎么读
 
-下面是合成模型中，五个独立留出种子的**平均配对位置 RMSE 变化**；负号表示误差减小。Yaw 主工况为 2 Hz、±5°；Pitch 为中心 +20°、1 Hz、±5°。不同工况及不同基准不能合并成一个“总体提升率”。
+以下是**合成仿真**的留出组结果。“原版”指固定版本的上游 C 实现，“新版”指本仓库的 C 内核。每组有 5 个未参与配置选择的随机种子。
 
-| 场景 | 对照口径 | 留出组 RMSE 变化 | 可以得出的结论 |
-| --- | --- | ---: | --- |
-| DM4310 · Yaw | 原 / 新版相同参数，Ki=0 | **−6.90%**，5/5 改善 | 声明的主工况通过 |
-| GM6020 · Yaw | 新版慢积分配置 vs 原版 Ki=0 | **−33.68%**，5/5 改善 | 有配置收益 |
-| GM6020 · Yaw | 原 / 新版使用相同积分参数 | **+4.00%** | 未证明新内核精度更高 |
-| DM4310 · Pitch | 同 Ki 原版对照，新版开启重力补偿 | **−72.53%**，5/5 改善 | 开发组与留出组均通过 |
-| GM6020 · Pitch | 同 Ki 原版对照，新版开启重力补偿 | **−2.94%**，4/5 改善 | 留出组通过；开发组未通过，整体合成验收仍为 `false` |
+表中的变化率比较位置均方根误差（RMSE）。先按种子分别计算新版相对原版的变化百分比，再对 5 个百分比取平均。
 
-**这些结果不代表所有工况或实机都更好。** GM6020 的 Yaw 收益需要区分配置与内核。CI 检查软件正确性、实验有效性及声明的部分性能门槛，绿色状态不等于所有性能验收通过。
+**负值表示误差减小。** “改善”列统计 5 次对照中新版误差更小的次数。两轴的轨迹和基准不同，不能合成一个总体提升率。
 
-用户已确认 GM6020 Pitch 的实机可用性；上表保留特定合成模型的验收结果，不能据开发组未通过推断实机不能使用。
+### Yaw 的对照条件
+
+两种电机均通过 [2 Hz、±5° 主工况验收](results/performance_acceptance.json)。DM4310 两版均为 Ki=0。
+
+| 电机与对照条件 | 变化率 | 改善 |
+| --- | ---: | ---: |
+| DM4310，同参数 | **−6.90%** | 5/5 |
+| GM6020，原版 Ki=0 | **−33.68%** | 5/5 |
+| GM6020，同积分参数 | **+4.00%** | 1/5 |
+
+**为什么 GM6020 有两个结果？** 两次对照中，新版都使用慢积分。与关闭积分的原版相比，误差下降 33.68%，其中包含配置变化的收益。当原版也使用相同的积分参数时，新版误差反而增加 4.00%。[查看两组对照](docs/validation_report.md#gm6020-的收益归因) · [原始数据](results/motor_profiles/metrics.json)
+
+### Pitch 的分组验收
+
+主工况为 1 Hz、±5°，中心角为 +20°。原版与新版使用相同的积分参数 Ki，新版开启重力补偿。
+
+| 电机 | 变化率 | 改善 |
+| --- | ---: | ---: |
+| DM4310 | **−72.53%** | 5/5 |
+| GM6020 | **−2.94%** | 4/5 |
+
+**为什么 CI 可以通过，Pitch 总验收却为 `false`？** DM4310 的开发组和留出组都通过了。GM6020 只有留出组通过，[开发组](docs/pitch_validation.md#gm6020-为什么没有通过总验收)与原版的 3 次对照中仅 1 次改善。
+
+CI 检查两组的实验有效性，但只要求 Pitch 留出组达到性能门槛。总验收则要求两种电机的开发组和留出组都通过。[CI 检查范围](docs/validation_report.md#ci-通过具体表示什么) · [原始数据](results/pitch/metrics.json)
+
+### 验证资料
 
 | 想核对什么 | 证据入口 |
 | --- | --- |

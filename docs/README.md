@@ -1,34 +1,30 @@
 # 文档导航
 
-[项目首页](../README.md) · [实机图册](hardware_debug_screenshots_20261007.md) · [移植指南](firmware_porting.md) · [快速开始](quickstart.md)
-
-从你要完成的任务开始，先找到步骤，再查接口、模型和验证依据。
+[项目首页](../README.md) · [实机记录](#实机记录) · [辨识与整定](#模型辨识与参数整定) · [验证结果](#阅读验证结果)
 
 ## 按任务找入口
 
-| 现在要做什么 | 首选入口 | 下一步 |
-| --- | --- | --- |
-| **看项目进展** | [实机截图与配置](hardware_debug_screenshots_20261007.md) | [在线辨识与实机视频](gm6020_pitch_identification_followup.md) |
-| **第一次运行** | [快速开始](quickstart.md) | [仿真与调参](simulation.md) |
-| **接入已有固件** | [实际工程移植](firmware_porting.md) | [周期与回调](stm32_integration.md) → [移植记录模板](../examples/porting_record_template.md) |
-| **接入加速度前馈** | [信号映射与开关对照](acceleration_feedforward.md) | [新整机快照核查](porting_review_20261016.md) |
-| **开始参数辨识** | [GM6020](gm6020_identification.md) / [DM4310](dm4310_identification.md) | [共用原理](system_identification.md) → [数据记录](test_data_recording.md) |
-| **理解算法** | [控制模型与 C 实现](control_design.md) | [原代码解读](original_code_review.md) |
-| **核对性能结论** | [Yaw 验证](validation_report.md) / [Pitch 验证](pitch_validation.md) | [验收口径](performance_acceptance.md) → [原始结果](../README.md#验证结果怎么读) |
+| 主题 | 相关文档 |
+| --- | --- |
+| 本地测试 | [快速开始](quickstart.md) · [仿真说明](simulation.md) |
+| 控制原理 | [控制模型与 C 实现](control_design.md) · [原代码解读](original_code_review.md) |
+| 辨识术语 | [小幅激励与目标频带](system_identification.md#幅值与频带) |
+| 模型辨识 | [共用原理](system_identification.md) · [GM6020](gm6020_identification.md) · [DM4310](dm4310_identification.md) |
+| 固件接口 | [移植指南](firmware_porting.md) · [周期与回调](stm32_integration.md) |
+| 实机记录 | [调试图册](hardware_debug_screenshots_20261007.md) · [实机视频](gm6020_pitch_identification_followup.md#4-视频里看到了什么) |
+| 仿真结果 | [Yaw](../README.md#yaw-的对照条件) · [Pitch](../README.md#pitch-的分组验收) · [CI 检查范围](validation_report.md#ci-通过具体表示什么) |
 
 ## 实机记录
 
-**GM6020 Pitch 已在整机上实际可用（2026-10-07 用户确认）。** 按材料类型选择入口：
+2026-10-07，整机使用者确认 **GM6020 Pitch 在下游 C++ 固件中已实际可用**。目前公开 C11 内核的验证资料包括[软件测试与合成仿真](#阅读验证结果)，尚无该内核的实机原始日志或硬件 A/B 对照报告。
 
-| 材料 | 内容 | 阅读入口 |
-| --- | --- | --- |
-| **14 张原始截图** | Yaw 的 Q/R、角速度反馈、加速度前馈；Pitch 的 ESO 与 LQG 记录 | [打开图册](hardware_debug_screenshots_20261007.md) |
-| **32 秒实机视频** | Pitch 在线辨识、实际机构与调试读数 | [视频与说明](gm6020_pitch_identification_followup.md#4-视频里看到了什么) |
-| **整机接入经验** | C++17、重力曲线、时序、方向与输出所有权 | [移植核查](porting_review_20261007.md) |
-| **新整机快照** | 加速度有效路径、轴间积分、输入单位与最终 CAN 命令 | [2026-10-16 核查](porting_review_20261016.md) |
-| **早期测试回顾** | 尚未调定时的参数、旁路、仿真退化与排查过程 | [早期记录](lqr-leso-testing.md) |
-
-这些材料记录下游整机实现；公开 C 内核的性能结果另见本页末尾的软件验证资料。
+| 资料 | 收录内容 |
+| --- | --- |
+| [14 张原始截图](hardware_debug_screenshots_20261007.md) | Yaw 的 Q/R、角速度反馈、加速度前馈，以及 Pitch 的 ESO 与 LQG 记录 |
+| [32 秒实机视频](gm6020_pitch_identification_followup.md#4-视频里看到了什么) | Pitch 在线辨识、实际机构与调试读数 |
+| [10 月 7 日整机核查](porting_review_20261007.md) | C++17、重力曲线、时序、方向与输出所有权 |
+| [10 月 16 日整机核查](porting_review_20261016.md) | 加速度有效路径、轴间积分、输入单位与最终 CAN 命令 |
+| [早期测试回顾](lqr-leso-testing.md) | 尚未调定时的参数、旁路、仿真退化与排查过程 |
 
 ## 选择电机与协议
 
@@ -50,14 +46,18 @@
 
 ## 模型辨识与参数整定
 
+“小幅”描述输入变化的大小，实际摆幅取决于系统响应。[幅值与频带](system_identification.md#幅值与频带) 还区分了激励频带、闭环跟踪带宽和模型的有效频带。
+
 - [辨识与整定](system_identification.md)：力矩标度、时间对齐、惯量/阻尼/摩擦/重力，以及哪些环节已经实现。
 - [GM6020 专项辨识](gm6020_identification.md)：电流模式、命令/反馈比例、Yaw/Pitch 实验与 Rudder 数据取样。
 - [DM4310 专项辨识](dm4310_identification.md)：MIT 模式的真实反馈、分阶段辨识、最小二乘与一拖四区别。
-- [板端三阶段 PRBS-ISID 辨识实验](../experimental/prbs_isid/README.md)：脱敏纯 C11 三阶段（PRBS 激励 → 非参数频响/相干度 → 参数 ISID）20.3 s 台架辨识模块与 PC 闭环 harness。
-- [在线 RLS 实验工程](../experimental/online_rls/README.md)：独立 C 估计器、主机数据窗口、构建与复现命令。
-- [RLS 合成验证与反例](../results/online_rls/README.md)：参数恢复、更新冻结，以及噪声、标度和时序错误带来的偏差。
 
-**RLS 是默认关闭的可选实验。** C 估计器只输出候选参数，窗口与激励判断目前运行在 Python；完整实测采集前端、参数采用流程和运行中增益切换尚未实现。参数拟合与闭环性能需要分别验证。
+**两个独立实验均默认关闭。**
+
+- [PRBS-ISID 实验](../experimental/prbs_isid/README.md) 包含 C11 台架模块和电脑端闭环测试程序。文档记录了 20.3 秒实验中 PRBS 激励、非参数分析与 ISID 参数辨识三个阶段。
+- [在线 RLS 实验](../experimental/online_rls/README.md) 中的 C 估计器只输出候选参数，Python 负责数据窗口和激励判断。[RLS 合成验证与反例](../results/online_rls/README.md) 包含参数恢复、更新冻结以及噪声、标度和时序错误带来的偏差。
+
+完整实测采集前端、参数采用流程和运行中增益切换尚未实现。参数拟合与闭环性能需要分别验证。
 
 ## 接入 STM32 与 RoboMaster 框架
 
@@ -76,15 +76,20 @@
 
 ## 阅读验证结果
 
-先读结论和对照条件，再展开原始证据：
+[首页结果表](../README.md#验证结果怎么读)按轴列出了对照条件、位置误差变化和改善次数。
+
+- **GM6020 Yaw 的误差到底是升是降？** 相对关闭积分的原版下降 33.68%，相对使用相同积分参数的原版上升 4.00%。[两组对照的差异](validation_report.md#gm6020-的收益归因)
+- **CI 通过是否代表 Pitch 的每组实验都通过验收？** GM6020 Pitch 留出组通过，开发组未通过，Pitch 总验收仍为 `false`。[CI 检查范围与总验收条件](validation_report.md#ci-通过具体表示什么)
+
+### 报告与原始数据
 
 - [Yaw 仿真验证](validation_report.md)：已通过门槛、GM6020 配置收益、退化工况与软件验证范围。
 - [Pitch 独立验证](pitch_validation.md)：同 Ki 对照、重力前馈消融、载荷失配及开发/留出组结果。
-- [性能验收口径](performance_acceptance.md)：主工况、开发/验证种子与预先确定的门槛。
+- [Yaw 性能验收条件](performance_acceptance.md) 列出主工况、开发组与留出组的随机种子，以及预先确定的性能门槛。
 - [原版缺陷回归](regression_evidence.md)：异常输入、在线降额、异常周期与陈旧反馈的原版/新版对照。
 - [参数敏感性与鲁棒性](robustness.md)：惯量、阻尼、噪声、延迟和执行器限制变化时的收益与退化。
 - [局部离散动力学](local_dynamics.md)：解析矩阵、真实 C 的局部线性化与局部不稳定工况。
 - [积分步长核验](integration_convergence.md)：Yaw 结果对 RK4 子步数从 4 增至 8 的敏感性。
 - [独立检查记录](independent_review.md)：交叉检查与 Claude 辅助分析的范围，以及对应运行证据。
 
-用户已确认 GM6020 Pitch 在整机上实际可用，见[本次记录](porting_review_20261007.md)。针对本仓库 C 内核的可复核性能证据仍来自合成仿真与软件测试，尚无该内核的实机原始日志或硬件 A/B 报告；[早期整机回顾](lqr-leso-testing.md)和[在线辨识跟进](gm6020_pitch_identification_followup.md)记录下游整机的实现与操作。**GM6020 Yaw 的主要收益包含积分配置变化；GM6020 Pitch 合成开发组仍未通过，完整 Pitch 合成验收仍为 `false`。** 各项百分比与对照条件见 [首页结果表](../README.md#验证结果怎么读)；这些软件验收结果不否定用户确认的实机可用性。
+[Yaw 原始指标](../results/motor_profiles/metrics.json) · [Yaw 验收结果](../results/performance_acceptance.json) · [Pitch 原始指标与分组验收结果](../results/pitch/metrics.json)

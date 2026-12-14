@@ -1,6 +1,6 @@
 # 模型辨识与参数整定
 
-[项目首页](../README.md) · [文档导航](README.md) · [PRBS-ISID 批量辨识](../experimental/prbs_isid/README.md) · [RLS 实验工程](../experimental/online_rls/README.md)
+[项目首页](../README.md) · [文档导航](README.md) · [幅值与频带](#幅值与频带) · [PRBS-ISID 批量辨识](../experimental/prbs_isid/README.md) · [RLS 实验工程](../experimental/online_rls/README.md)
 
 本项目以实际机构的模型指导整定。电机型号相同，不代表惯量、阻尼、延迟或重力负载相同。建议流程为：**校准与采集 → 辨识候选模型 → 独立验证 → 模型族上的整定 → 冻结配置 → STM32 实验**。
 
@@ -12,6 +12,31 @@
 | **DM4310 · MIT** | [4310 怎么辨识](dm4310_identification.md) | [MIT 事件模板](../examples/dm4310_identification_template/README.md)：使用本库解码字段，转矩回读按估计值处理 |
 
 下文讲两者共用的回归、RLS 和整定原理。两种模板不能仅改电机名称就混用：反馈布局、力矩标度及已实现的采集入口不同。DM4310 一拖四尚无适配器，见 [后续路径](dm4310_identification.md#一拖四与三轴的后续路径)。
+
+## 幅值与频带
+
+### “小幅”指几度以内？
+
+**没有统一的角度上限。** 这里的“小幅”表示系统在工作点附近变化，[局部线性近似](https://www.mathworks.com/help/slcontrol/ug/linearizing-nonlinear-models.html)仍然有效。幅值的单位取决于所说的信号。
+
+- **角度参考**表示期望位置，**角度反馈**表示测得的位置。两者都可以用度（°）或弧度（rad）表示，幅值可能不同。
+- 按 [NIST 国际单位制指南](https://www.nist.gov/pml/special-publication-811/nist-guide-si-chapter-4-two-classes-si-units-and-si-prefixes)，**力矩**的单位是 N·m，**电流**的单位是 A。日志中的电流原码还没有换算成安培。
+
+即使力矩幅值相同，频率不同，实际角度的摆幅也可能不同。
+
+### 激励频率上限是带宽的十倍吗？
+
+**没有固定的倍数关系。** 例如，即使已知闭环跟踪带宽小于 10 Hz，也推不出激励范围应为 0–100 Hz。
+
+- **闭环跟踪带宽**描述输出跟随参考信号的能力。对于具有有限、非零直流增益的低通系统，常用[相对直流增益首次下降 3 dB 的频率](https://www.mathworks.com/help/control/ref/dynamicsystem.bandwidth.html)表示带宽。
+- **激励频带**描述输入信号包含哪些频率成分。
+- **采样率**表示每秒采集的样本数。
+
+### 目标频带和有效频带有何区别？
+
+**目标频带**是希望模型准确描述的频率范围。**有效频带**是模型经验证达到约定精度的频率范围。
+
+例如，报告写“考察目标频带内的幅值和相位”，只说明考察范围。模型在整个频带内是否都足够准确，还要看验证结果。
 
 ## 当前实现到哪一步
 
