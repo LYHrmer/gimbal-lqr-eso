@@ -4,6 +4,25 @@
 
 本项目以实际机构的模型指导整定。电机型号相同，不代表惯量、阻尼、延迟或重力负载相同。建议流程为：**校准与采集 → 辨识候选模型 → 独立验证 → 模型族上的整定 → 冻结配置 → STM32 实验**。
 
+## Yaw 轴合成闭环实验
+
+先按[控制课程的复现说明](https://github.com/LYHrmer/control-foundations-lab/tree/main/cases)运行一次三仓实验。[系统辨识课程](https://github.com/LYHrmer/system-identification-zero-to-one/tree/main/cases/yaw_axis)输出惯量、阻尼和两份力矩日志，控制课程输出增益与参考轨迹。本仓库只需要两组文件和主机 C 库即可独立复查。
+
+在本仓库根目录运行，假设兄弟目录中的控制课程已生成 `build/yaw-lab`。
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target yaw_controller
+python3 tools/check_yaw_handoff.py \
+  --model ../control-foundations-lab/build/yaw-lab/model \
+  --design ../control-foundations-lab/build/yaw-lab/design \
+  --output build/yaw-replay
+```
+
+[检查脚本](../tools/check_yaw_handoff.py) 核对模型、两份日志与参考轨迹的哈希，调用 [LQR 设计工具](../tools/tune_lqr.py) 独立重算增益及闭环极点。C 核心沿用 DM4310 仿真配置的力矩和变化率限制，只在内存里代入辨识参数和增益，关闭积分、ESO、摩擦补偿与速度误差滤波。第 0 拍预热，随后执行两段方向相反的阶跃。
+
+每步都用 C 输出的受限力矩推进仿真对象，参考轨迹只用于比对。新目录中的 `actual.csv` 记录实际仿真轨迹，`report.json` 分别给出两种实现的最大差异和各段末尾的目标跟踪误差。实验用理想力矩和状态反馈，未经 CAN 编解码，不会生成固件参数或修改电机配置。
+
 ## 先按电机选择入口
 
 | 电机与当前模式 | 具体步骤 | 应使用的数据入口 |
