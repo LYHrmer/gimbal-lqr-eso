@@ -19,7 +19,9 @@ python3 tools/check_yaw_handoff.py \
   --output build/yaw-replay
 ```
 
-[检查脚本](../tools/check_yaw_handoff.py) 核对模型、两份日志与参考轨迹的哈希，调用 [LQR 设计工具](../tools/tune_lqr.py) 独立重算增益及闭环极点。C 核心沿用 DM4310 仿真配置的力矩和变化率限制，只在内存里代入辨识参数和增益，关闭积分、ESO、摩擦补偿与速度误差滤波。第 0 拍预热，随后执行两段方向相反的阶跃。
+[检查脚本](../tools/check_yaw_handoff.py) 核对模型、两份日志与参考轨迹的哈希，再用[本地校验模块](../tools/yaw_evidence.py)检查力矩序列差异和有效激励。脚本从训练日志用 QR 分解重算惯量、阻尼，随后用本仓库的离散模型复算验证误差。直接运行回放时也能发现近似副本、接近静止的记录和重算哈希后与模型不符的训练日志。门槛和反例见[交叉验证说明](https://github.com/LYHrmer/control-foundations-lab/tree/main/cases/yaw_axis/audit)。
+
+[LQR 设计工具](../tools/tune_lqr.py) 独立重算增益及闭环极点。C 核心沿用 DM4310 仿真配置的力矩和变化率限制，只在内存里代入辨识参数和增益，关闭积分、ESO、摩擦补偿与速度误差滤波。第 0 拍预热，随后执行两段方向相反的阶跃。
 
 每步都用 C 输出的受限力矩推进仿真对象，参考轨迹只用于比对。新目录中的 `actual.csv` 记录实际仿真轨迹，`report.json` 分别给出两种实现的最大差异和各段末尾的目标跟踪误差。实验用理想力矩和状态反馈，未经 CAN 编解码，不会生成固件参数或修改电机配置。
 

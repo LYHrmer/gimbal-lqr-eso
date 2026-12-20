@@ -13,10 +13,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from sim.c_core import Config, Core, Feedback, Reference
+from tools import yaw_evidence as evidence
 from tools.tune_lqr import design_lqr
 
-DT = 0.001
-HEADER = "time_s,velocity_rad_s,applied_torque_nm,position_rad,reference_rad"
+DT = evidence.DT
+HEADER = evidence.HEADER + ",position_rad,reference_rad"
 TOLERANCES = {"velocity_rad_s": 5e-6, "applied_torque_nm": 5e-6, "position_rad": 1e-6}
 
 
@@ -52,18 +53,17 @@ def load_case(model_dir, design_dir):
     })
     if any(type(weight) is bool for weight in design["q"]):
         raise ValueError("boolean LQR weights are invalid")
-    for name in ("estimation.csv", "validation.csv"):
-        if hashlib.sha256((model_dir / name).read_bytes()).hexdigest() != model["logs_sha256"][name]:
-            raise ValueError(f"{name}: digest mismatch")
     rmse = number(model, "validation_rmse_rad_s")
     checked = number(design, "validation_rmse_rad_s")
-    if not (0 <= rmse <= 0.001 and 0 <= checked <= 0.001 and math.isclose(rmse, checked, abs_tol=1e-11)):
+    if not (0 <= checked <= evidence.MAX_RMSE and math.isclose(rmse, checked, abs_tol=1e-11)):
         raise ValueError("validation RMSE inconsistent or above threshold")
 
     j, b = number(model, "inertia_kg_m2"), number(model, "damping_nm_s_rad")
     if j <= 0 or b <= 0:
         raise ValueError("expected positive inertia and damping")
+    validation = evidence.verify_logs(model_dir, model)
     computed = design_lqr(j, b, DT, *design["q"], design["r"])
+    evidence.verify_response(validation, np.asarray(computed["ad"]), np.asarray(computed["bd"]), rmse)
     for name, value in {**computed["gain"], "spectral_radius": computed["spectral_radius"]}.items():
         if not math.isclose(number(design, name), value, rel_tol=1e-8, abs_tol=1e-10):
             raise ValueError(f"{name} differs from independently recomputed LQR")

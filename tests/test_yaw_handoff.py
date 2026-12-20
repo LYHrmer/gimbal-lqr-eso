@@ -17,11 +17,15 @@ class YawHandoffTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.output = self.root / "replay"
-        # The consumer checks log identity. The course independently scores the logs.
+        # Exact step responses from a known axis, independently of the exporter.
         hashes = {}
-        for name in ("estimation.csv", "validation.csv"):
+        time = np.arange(501) * .001
+        for name, amplitude in (("estimation.csv", .45), ("validation.csv", -.32)):
             path = self.root / name
-            path.write_text(name)
+            velocity = amplitude / .24 * (1 - np.exp(-.24 / .052 * time))
+            rows = np.column_stack((time, velocity, np.full_like(time, amplitude)))
+            np.savetxt(path, rows, delimiter=",", comments="",
+                       header="time_s,velocity_rad_s,applied_torque_nm")
             hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
         self.model = {"schema": "yaw-axis.zoh.v1", "scope": "synthetic_only", "dt_s": .001,
                       "input": "applied_torque_nm", "output": "velocity_rad_s", "hold": "zoh[k,k+1)",
@@ -78,6 +82,35 @@ class YawHandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "applied_torque_nm"):
             yaw.check(self.root, self.root, self.output)
         self.assertFalse(self.output.exists())
+
+    def test_direct_replay_rechecks_logs_after_all_digests_are_updated(self):
+        train = np.loadtxt(self.root / "estimation.csv", delimiter=",", skiprows=1)
+        almost_same = train.copy()
+        almost_same[50, 2] += 1e-12
+        quiet = train.copy()
+        quiet[:, 1:] = 0.
+        quiet[10, 2] = 1e-12
+        other_axis = train.copy()
+        other_axis[:, 1] *= 1.3
+        for name, rows, message in (("validation.csv", almost_same, "repeats"),
+                                    ("validation.csv", quiet, "excitation"),
+                                    ("estimation.csv", other_axis, "refit")):
+            path = self.root / name
+            original = path.read_bytes()
+            np.savetxt(path, rows, delimiter=",", comments="",
+                       header="time_s,velocity_rad_s,applied_torque_nm")
+            self.model["logs_sha256"][name] = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.save()
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                yaw.load_case(self.root, self.root)
+            path.write_bytes(original)
+            self.model["logs_sha256"][name] = hashlib.sha256(original).hexdigest()
+
+    def test_matched_but_false_rmse_claims_are_rejected(self):
+        self.model["validation_rmse_rad_s"] = self.design["validation_rmse_rad_s"] = .0005
+        self.save()
+        with self.assertRaisesRegex(ValueError, "RMSE"):
+            yaw.load_case(self.root, self.root)
 
     def test_rehashed_missing_or_shifted_samples_rejected(self):
         self.trace[31, 0] += .001
