@@ -47,35 +47,43 @@ class Controller(ct.Structure):
         ("initialized", ct.c_bool), ("ready", ct.c_bool), ("fault", ct.c_int)]
 
 
-def verify_layout():
-    """Fail before loading a controller if bool/alignment/enum assumptions differ."""
-    classes = {"YawConfig": Config, "YawFeedback": Feedback, "YawReference": Reference,
-               "YawOutput": Output, "YawController": Controller}
-    lines = ['#include <stddef.h>', '#include <stdio.h>', '#include "yaw_controller.h"',
-             'int main(void) {']
-    expected = {"sizeof.bool": ct.sizeof(ct.c_bool), "sizeof.YawStatus": ct.sizeof(ct.c_int),
-                "sizeof.float": ct.sizeof(ct.c_float), "sizeof.uint32_t": ct.sizeof(ct.c_uint32)}
-    for typename in ("bool", "YawStatus", "float", "uint32_t"):
-        lines.append(f'printf("sizeof.{typename} %zu\\n", sizeof({typename}));')
-    for name, cls in classes.items():
+def verify_c_layout(headers, structures, *, scalars=None, standard="c99"):
+    """Compile a host probe for the native types used by one ctypes binding."""
+    lines = ["#include <stddef.h>", "#include <stdio.h>"]
+    lines.extend(f'#include "{header}"' for header in headers)
+    lines.append("int main(void) {")
+    expected = {}
+    for name, cls in {**(scalars or {}), **structures}.items():
         expected[f"sizeof.{name}"] = ct.sizeof(cls)
         lines.append(f'printf("sizeof.{name} %zu\\n", sizeof({name}));')
+    for name, cls in structures.items():
         for field, _ in cls._fields_:
             expected[f"{name}.{field}"] = getattr(cls, field).offset
             lines.append(f'printf("{name}.{field} %zu\\n", offsetof({name}, {field}));')
-    lines.append('return 0; }')
-    with tempfile.TemporaryDirectory(prefix="yaw-abi-") as temp:
+    lines.append("return 0; }")
+    with tempfile.TemporaryDirectory(prefix="gimbal-abi-") as temp:
         source, binary = Path(temp) / "probe.c", Path(temp) / "probe"
         source.write_text("\n".join(lines) + "\n")
-        subprocess.run(shlex.split(os.environ.get("CC", "cc")) + [
-            "-std=c99", "-I", str(ROOT / "include"), str(source), "-o", str(binary)],
-            check=True, capture_output=True, text=True)
-        actual = dict((key, int(value)) for key, value in (
-            line.split() for line in subprocess.check_output([str(binary)], text=True).splitlines()))
+        compiler = shlex.split(os.environ.get("CC", "cc"))
+        subprocess.run([*compiler, f"-std={standard}", "-I", str(ROOT / "include"),
+                        str(source), "-o", str(binary)], check=True, capture_output=True, text=True)
+        output = subprocess.check_output([str(binary)], text=True)
+    actual = {key: int(value) for key, value in (line.split() for line in output.splitlines())}
     if actual != expected:
-        raise RuntimeError("C / ctypes ABI mismatch: " + json.dumps({
-            key: [expected[key], actual.get(key)] for key in expected if expected[key] != actual.get(key)}))
-    return {name: ct.sizeof(cls) for name, cls in classes.items()}
+        differences = {key: [expected.get(key), actual.get(key)] for key in expected.keys() | actual.keys()
+                       if expected.get(key) != actual.get(key)}
+        raise RuntimeError("C / ctypes ABI mismatch: " + json.dumps(differences, sort_keys=True))
+    return {name: ct.sizeof(cls) for name, cls in structures.items()}
+
+
+def verify_layout():
+    """Fail before loading a controller if bool/alignment/enum assumptions differ."""
+    return verify_c_layout(
+        ["yaw_controller.h"],
+        {"YawConfig": Config, "YawFeedback": Feedback, "YawReference": Reference,
+         "YawOutput": Output, "YawController": Controller},
+        scalars={"bool": ct.c_bool, "YawStatus": ct.c_int, "float": ct.c_float, "uint32_t": ct.c_uint32},
+    )
 
 
 class Core:

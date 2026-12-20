@@ -82,10 +82,13 @@ $$
 
 ```bash
 python3 sim/run_pitch_profiles.py --phase full --output build/pitch-reproduction
+python3 tools/check_pitch_performance.py --report build/pitch-reproduction/metrics.json
 python3 -m unittest discover -s tests -p test_pitch_simulation.py -v
 ```
 
-脚本默认保留性能验收失败的结果；`--require-primary-improvement` 可额外要求两个电机均通过主工况性能验收，否则返回非零。有限步长细化检查失败、运行中源码变化等实验有效性问题始终返回非零。Pitch 相关的 7 项 Python 测试覆盖重力势能梯度、世界/关节角转换、真实 C 调用的重复性、不可支撑负载越界，以及验收拒绝缺失种子、不匹配增益、非有限指标、故障与伪造改善百分比。
+第二条命令与 CI 共用同一套复核逻辑，也可直接读取存档 `results/pitch/metrics.json`。它检查两组试验的完整性，按逐次指标重算判定。留出组通过时返回 0，开发组的性能结果单独计入 `all_primary_acceptance_passed`。例如，存档中两台电机的留出组均通过，GM6020 开发组未达标，因此总判定为 `false`。
+
+仿真脚本默认保留性能验收失败的结果。`--require-primary-improvement` 可额外要求两个电机均通过主工况性能验收，否则返回非零。有限步长细化检查失败、运行中源码变化等实验有效性问题始终返回非零。Pitch 的 Python 测试覆盖重力势能梯度、世界/关节角转换、真实 C 调用的重复性、不可支撑负载越界，以及验收拒绝缺失种子、不匹配增益、非有限指标、故障与伪造改善百分比。
 
 本轮尚未建模电机热过程、回生电压、摩擦迟滞、背隙、柔性连接、硬限位碰撞、动态底盘运动与 yaw–pitch 耦合。GM6020 示例 1.2 N·m 总力矩上限也不是全部转速、姿态下可无限期保持的承诺。移植与标定步骤见 [pitch 接入说明](pitch_integration.md)。
 

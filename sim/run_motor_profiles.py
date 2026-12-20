@@ -5,13 +5,9 @@ import ctypes as ct
 from functools import lru_cache
 import json
 import math
-import os
 from pathlib import Path
 import platform
-import shlex
-import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -20,7 +16,7 @@ import numpy as np
 import matplotlib
 import scipy
 
-from sim.c_core import Config, Core
+from sim.c_core import Config, Core, verify_c_layout
 from sim.motor_envelope import MotorEnvelope, actuator_limit
 from sim.run_benchmarks import DT, RAMP, Plant
 from sim.run_sensitivity import (
@@ -64,31 +60,12 @@ class GMWord(ct.Structure):
 
 @lru_cache(maxsize=1)
 def verify_codec_layout():
-    classes = {"dm_mit_config_t": DMConfig, "dm_mit_command_t": DMCommand,
-               "gm6020_config_t": GMConfig, "gm6020_current_word_t": GMWord}
-    expected = {"gm6020_result_t": ct.sizeof(ct.c_int), "dm_mit_result_t": ct.sizeof(ct.c_int)}
-    source = ['#include <stdio.h>', '#include <stddef.h>', '#include "dm_mit.h"',
-              '#include "gm6020.h"', 'int main(void) {']
-    for name in expected:
-        source.append(f'printf("{name} %zu\\n", sizeof({name}));')
-    for name, cls in classes.items():
-        expected[name] = ct.sizeof(cls)
-        source.append(f'printf("{name} %zu\\n", sizeof({name}));')
-        for field, _ in cls._fields_:
-            key = name+"."+field
-            expected[key] = getattr(cls, field).offset
-            source.append(f'printf("{key} %zu\\n", offsetof({name}, {field}));')
-    source.append('return 0; }')
-    with tempfile.TemporaryDirectory(prefix="motor-codec-abi-") as directory:
-        source_file, program = Path(directory)/"probe.c", Path(directory)/"probe"
-        source_file.write_text("\n".join(source)+"\n")
-        subprocess.run(shlex.split(os.environ.get("CC", "cc"))+["-std=c99", "-I", str(ROOT/"include"),
-            str(source_file), "-o", str(program)], check=True, capture_output=True, text=True)
-        actual = dict((key, int(value)) for key, value in (line.split() for line in
-            subprocess.check_output([str(program)], text=True).splitlines()))
-    if expected != actual:
-        raise RuntimeError("C protocol / ctypes ABI mismatch")
-    return {name: ct.sizeof(cls) for name, cls in classes.items()}
+    return verify_c_layout(
+        ["dm_mit.h", "gm6020.h"],
+        {"dm_mit_config_t": DMConfig, "dm_mit_command_t": DMCommand,
+         "gm6020_config_t": GMConfig, "gm6020_current_word_t": GMWord},
+        scalars={"gm6020_result_t": ct.c_int, "dm_mit_result_t": ct.c_int},
+    )
 
 
 class WireCodec:

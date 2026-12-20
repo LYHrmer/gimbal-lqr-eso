@@ -286,9 +286,8 @@ def summarize(trials):
     return summary
 
 
-def assess_group(profile, trials, seeds):
-    """A fixed performance contract, separate from retaining negative stress cases."""
-    thresholds = profile["preselected_success_criteria"]
+def primary_trial_failures(profile, trials, seeds):
+    """Check the experiment inputs independently of performance thresholds."""
     failures = []
     if [row["seed"] for row in trials] != list(seeds):
         failures.append("planned seeds incomplete or reordered")
@@ -305,6 +304,13 @@ def assess_group(profile, trials, seeds):
                 value = metric.get(key)
                 if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
                     failures.append(f"invalid {key}")
+    return failures
+
+
+def assess_group(profile, trials, seeds):
+    """A fixed performance contract, separate from retaining negative stress cases."""
+    thresholds = profile["preselected_success_criteria"]
+    failures = primary_trial_failures(profile, trials, seeds)
     if failures:
         return {"passed": False, "failures": failures, "thresholds": thresholds}
     # Recompute percentages from actual metrics rather than trusting cached

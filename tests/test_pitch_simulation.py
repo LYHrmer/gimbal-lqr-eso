@@ -3,18 +3,61 @@ from copy import deepcopy
 import ctypes as ct
 from dataclasses import asdict, replace
 from fractions import Fraction
+import json
 import math
+from pathlib import Path
 import random
 import struct
 import unittest
 
 import numpy as np
 
-from sim.c_core import Config
+from sim.c_core import Config, verify_c_layout
 from sim.pitch_core import GimbalConfig, PitchCore
 from sim.run_benchmarks import config_dict
 from sim.run_pitch_profiles import (HOLDOUT_SEEDS, LABELS, PIX,
     PitchCase, assess_group, gravity_load, load_profiles, pitch_reference, run_trial)
+from tools.check_pitch_performance import check_report
+
+
+class BindingLayoutTests(unittest.TestCase):
+    def test_same_size_reordered_fields_are_rejected(self):
+        class WrongConfig(ct.Structure):
+            _fields_ = list(Config._fields_)
+            _fields_[0], _fields_[1] = _fields_[1], _fields_[0]
+
+        with self.assertRaisesRegex(RuntimeError, "YawConfig.inertia_kg_m2"):
+            verify_c_layout(["yaw_controller.h"], {"YawConfig": WrongConfig})
+
+
+class PitchReportTests(unittest.TestCase):
+    def setUp(self):
+        path = Path(__file__).resolve().parents[1] / "results/pitch/metrics.json"
+        self.report = json.loads(path.read_text())
+
+    def test_development_performance_and_holdout_have_distinct_verdicts(self):
+        verdict = check_report(self.report)
+        self.assertTrue(verdict["holdout_passed"])
+        self.assertFalse(verdict["all_primary_acceptance_passed"])
+
+    def test_invalid_development_trial_cannot_be_a_performance_miss(self):
+        entry = self.report["profiles"]["gm6020_current_v1_4_pitch"]
+        entry["development"].pop()
+        with self.assertRaisesRegex(ValueError, "planned seeds"):
+            check_report(self.report)
+
+    def test_holdout_recomputed_instead_of_trusting_cached_verdict(self):
+        entry = self.report["profiles"]["dm4310_24v_pitch"]
+        entry["holdout"][0]["variants"][LABELS[2]]["position_rmse_deg"] = 100.
+        with self.assertRaisesRegex(ValueError, "stored acceptance"):
+            check_report(self.report)
+
+    def test_valid_but_underperforming_holdout_fails_the_ci_gate(self):
+        profile = next(p for p in load_profiles() if p["name"] == "dm4310_24v_pitch")
+        entry = self.report["profiles"][profile["name"]]
+        entry["holdout"][0]["variants"][LABELS[2]]["position_rmse_deg"] = 100.
+        entry["holdout_acceptance"] = assess_group(profile, entry["holdout"], HOLDOUT_SEEDS)
+        self.assertFalse(check_report(self.report)["holdout_passed"])
 
 
 class PitchPhysicsTests(unittest.TestCase):

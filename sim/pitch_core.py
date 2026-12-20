@@ -1,13 +1,8 @@
 """Actual C gimbal API binding; verify all new ABI fields with a C compiler."""
 import ctypes as ct
 from functools import lru_cache
-import os
-from pathlib import Path
-import shlex
-import subprocess
-import tempfile
 
-from sim.c_core import Config, Controller, Core, Feedback, Output, Reference, ROOT
+from sim.c_core import Config, Controller, Core, Feedback, Output, Reference, verify_c_layout
 
 
 class GimbalConfig(ct.Structure):
@@ -34,30 +29,12 @@ class GimbalOutput(ct.Structure):
 
 @lru_cache(maxsize=1)
 def verify_gimbal_layout():
-    classes = {"GimbalConfig": GimbalConfig, "GimbalPose": Pose,
-               "GimbalController": GimbalController, "GimbalOutput": GimbalOutput}
-    expected = {}
-    lines = ['#include <stddef.h>', '#include <stdio.h>', '#include "gimbal_controller.h"',
-             'int main(void) {']
-    for name, cls in classes.items():
-        expected[name] = ct.sizeof(cls)
-        lines.append(f'printf("{name} %zu\\n", sizeof({name}));')
-        for field, _ in cls._fields_:
-            key = name+"."+field
-            expected[key] = getattr(cls, field).offset
-            lines.append(f'printf("{key} %zu\\n", offsetof({name}, {field}));')
-    lines.append('return 0; }')
-    with tempfile.TemporaryDirectory(prefix="pitch-abi-") as directory:
-        source, binary = Path(directory)/"probe.c", Path(directory)/"probe"
-        source.write_text("\n".join(lines)+"\n")
-        subprocess.run(shlex.split(os.environ.get("CC", "cc"))+[
-            "-std=c11", "-I", str(ROOT/"include"), str(source), "-o", str(binary)],
-            check=True, capture_output=True, text=True)
-        actual = dict((key, int(value)) for key, value in (line.split() for line in
-            subprocess.check_output([str(binary)], text=True).splitlines()))
-    if actual != expected:
-        raise RuntimeError("C / ctypes gimbal ABI mismatch")
-    return {name: ct.sizeof(cls) for name, cls in classes.items()}
+    return verify_c_layout(
+        ["gimbal_controller.h"],
+        {"GimbalConfig": GimbalConfig, "GimbalPose": Pose,
+         "GimbalController": GimbalController, "GimbalOutput": GimbalOutput},
+        standard="c11",
+    )
 
 
 class PitchCore:
