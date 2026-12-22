@@ -69,14 +69,17 @@
         "path": "build/upstream/665c5b4ab1067d6cb63122c120822f27502953e5/source/yaw_auto_lqr_eso_controller.h"
       }
     },
+    "upstream_commit": "665c5b4ab1067d6cb63122c120822f27502953e5",
+    "upstream_sha256": {
+      "yaw_auto_lqr_eso_controller.c": "e4ae2e11cc7ec425aed152dba6ce43d0dad4c490086253464d33e912475bfa61",
+      "yaw_auto_lqr_eso_controller.h": "ce70e33074ffb5708a72074bf027cebb507fc0f251f16ebdd6c17f6ee708fe3b"
+    },
     "bridge_sha256": "05646fbab98341256c81ab8aba32177cd2e9c01f063eab83733f3bd26197aea5",
-    "build_key": "38d7c9eaf3beafab532f49faa579691986e3bfe3741d33d852f60fa2b88d708b",
+    "interface_sha256": "a3f419993cdbb8b87776b16d0bc7f1da0cd5ed47b9dbab738ea11d63c2a76291",
     "compiler": [
       "cc"
     ],
-    "compiler_version": "cc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
-    "interface_sha256": "45b4c41d82d110346292665e0b48d74dd1941760e8a1fb69738a9020a1620a34",
-    "library_sha256": "252e5edfa5d1a7e9379aa24c87d0dc99579b997fff73fe3e05b35b7c167f4757",
+    "compiler_version": "cc (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0",
     "options": [
       "-std=c99",
       "-O2",
@@ -87,12 +90,9 @@
       "-fPIC",
       "-shared"
     ],
-    "upstream_commit": "665c5b4ab1067d6cb63122c120822f27502953e5",
-    "upstream_sha256": {
-      "yaw_auto_lqr_eso_controller.c": "e4ae2e11cc7ec425aed152dba6ce43d0dad4c490086253464d33e912475bfa61",
-      "yaw_auto_lqr_eso_controller.h": "ce70e33074ffb5708a72074bf027cebb507fc0f251f16ebdd6c17f6ee708fe3b"
-    },
-    "library": "build/upstream/665c5b4ab1067d6cb63122c120822f27502953e5/libupstream_reference_38d7c9eaf3beafab.so",
+    "build_key": "050089054afce150a3c3d00de32eb4df9cb0c0e153dad6fed8cda6c6e977ec5f",
+    "library_sha256": "d65dcbdaeb4a0b97f58b4c600d564c7b4b3582d88b24260a25f805cc4383abb4",
+    "library": "build/upstream/665c5b4ab1067d6cb63122c120822f27502953e5/libupstream_reference_050089054afce150.so",
     "source_unmodified": true,
     "status_unavailable": -1,
     "comparison_contract": {
@@ -128,8 +128,8 @@
       "nonfinite_policy": "Do not filter original inputs or outputs"
     }
   },
-  "new_core_source_sha256": "72a8a23ef9d545e5de183c607725dfff7b004d0c8b2ac765f7915bb604bbac75",
-  "shared_library_sha256": "f6e78928302664200cdfa7cf2eaddd2389525a9a4b133ad343af581b78bdea10",
+  "new_core_source_sha256": "a8a2ea5af54da60d6390e7df271f6828ee09dfcbca9debc4739e3691e6233748",
+  "shared_library_sha256": "b758109b4c56d6bf06305d0a88139a7b34e76cc86d0d4e232feaa9ce2b2c23bf",
   "codec_abi_sizes_bytes": {
     "dm_mit_config_t": 40,
     "dm_mit_command_t": 24,
@@ -137,19 +137,20 @@
     "gm6020_current_word_t": 24
   },
   "source_sha256": {
-    "sim/run_motor_profiles.py": "c88642ab143955b3f826feb57d24835944ffa377677502d70e8db0cb2fb251e0",
-    "sim/run_sensitivity.py": "bbc1d8b88169bb0a13dd6bac7744868a609bb927844a77c6ecd337245698c618",
+    "sim/run_motor_profiles.py": "1ac806e073613cb61ceae4ccf1e6e1ca2c9346f1d2614c8ecfbe6699ba7d6a94",
+    "sim/run_sensitivity.py": "5ecdbc26dfc662ec41df05d6bd28448e9822b06af9dc7e0964a68b2a32942080",
     "sim/motor_envelope.py": "fdda80370b79633b96689edbe91896155652226f2057a8afb36d294258942d0a",
-    "src/dm_mit.c": "0045e5b7bcc3195bcd11d6e3ddb5a577e7a68e80bba4d271948981770f8dbd16",
-    "src/gm6020.c": "2f239b43d430bb01e07aec10467937dbcf720b86607ec0bdf94d0ba3be74a8f6",
+    "sim/feedback_timing.py": "e5ed78a045a07f23ec4c4ac7ec4e54840510768db1b239682b00d7accd8f19c6",
+    "src/dm_mit.c": "45438303da2922daefde45332a2aaebbb65175bef3acb3fcb408bc47bccee8f2",
+    "src/gm6020.c": "93eed62315a2671640a0fe176d96fdf7e652e7b0cd6fc230428c6322863382b5",
     "include/dm_mit.h": "ffca3ce125afeb5c143e5863b8f7f54fe8e82beddfe4f191b9d9d6343f7957ea",
     "include/gm6020.h": "f4eccad8d36e35f920f4605905bc876f7803af0ecbbfeea51407134854b3f136",
-    "include/yaw_controller.h": "45b4c41d82d110346292665e0b48d74dd1941760e8a1fb69738a9020a1620a34",
-    "sim/c_core.py": "d089b251f9eef8535d23c6f1c6af27127ff61a92337b01c7eeda54c04929c476",
-    "sim/upstream_reference.py": "c43adbf471f186ca7bdefeb017cc2b34c5c8cd82d53a3bb26c295ecbca89d0a1",
-    "tools/fetch_upstream.py": "e998edd7c3e3fcf42705b885c6c2421d4f7a53998703cc04a9d690a119d76d97",
-    "profiles/dm4310_24v.json": "2248e2d4d7af9c3e2ae6537cf3e5ed5c0305809874c7e0e24e6d5e23e8908f4b",
-    "profiles/gm6020_current.json": "0b384280635cef0c3422d0cd00482c04f6365f786a7f2968f4b581d78230530a"
+    "include/yaw_controller.h": "a3f419993cdbb8b87776b16d0bc7f1da0cd5ed47b9dbab738ea11d63c2a76291",
+    "sim/c_core.py": "cc60d5015efe7986fbbba01695f3d4ddeb41132cb0ed100fbfa6236f7310d67e",
+    "sim/upstream_reference.py": "cc6719115a768871a9b703eede84385b3ba336110e1e1fdc146b74f262019a8e",
+    "tools/fetch_upstream.py": "beee8887fb2928873f221dca6e6b2fa9a9e1d4e132df5b4dd70d4ae8c601f9a8",
+    "profiles/dm4310_24v.json": "5a10e8b2d369dc53219c40d2cd7b11a5e9724b95695043cd991ac6877fc020ff",
+    "profiles/gm6020_current.json": "ab13cc1bbbd0dd6967fb2b8fb3a7169513dd791c0e92061ae6a88d593fb95327"
   },
   "profiles": {
     "dm4310_24v": {
@@ -220,6 +221,8 @@
           "scope": "24 V reference: piecewise approximation through (zero speed, assumed peak 7 N.m), (120 rpm, rated 3 N.m), (200 rpm, zero torque). Passing rated point does not establish a measured full curve or thermal model.",
           "rated_speed_rad_s": 12.56637061435917
         },
+        "feedback_source": "motor_can",
+        "feedback_scope": "DM MIT 16-bit position and 12-bit velocity under the configured PMAX/VMAX. Noise is synthetic; calibrated uniform quantization is not a raw CAN replay or an IMU model.",
         "sensor": {
           "position_quantum_rad": 0.00038147554741741054,
           "velocity_quantum_rad_s": 0.014652014652014652,
@@ -265,6 +268,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.025071514100587163,
               "position_max_abs_error_deg": 0.05864427985059068,
@@ -325,6 +362,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.024613640804584502,
               "position_max_abs_error_deg": 0.05615192226872197,
@@ -404,6 +475,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.027874676471888227,
               "position_max_abs_error_deg": 0.0706938407255293,
               "command_rms_nm": 0.5029302964958519,
@@ -463,6 +568,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.02593019486957222,
               "position_max_abs_error_deg": 0.06476147154168954,
@@ -542,6 +681,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.033568797784176346,
               "position_max_abs_error_deg": 0.06573297586542941,
               "command_rms_nm": 0.9655322191234549,
@@ -601,6 +774,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.02613098802064135,
               "position_max_abs_error_deg": 0.048846363333987376,
@@ -680,6 +887,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.056412625992259144,
               "position_max_abs_error_deg": 0.09823532774876301,
               "command_rms_nm": 1.8883343409623776,
@@ -739,6 +980,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.04208024042607196,
               "position_max_abs_error_deg": 0.08305528813021867,
@@ -820,6 +1095,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.027874676471888227,
               "position_max_abs_error_deg": 0.0706938407255293,
               "command_rms_nm": 0.5029302964958519,
@@ -879,6 +1188,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.02593019486957222,
               "position_max_abs_error_deg": 0.06476147154168954,
@@ -958,6 +1301,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.027491024267112057,
               "position_max_abs_error_deg": 0.06476611170176924,
               "command_rms_nm": 0.5029888704756139,
@@ -1017,6 +1394,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.025459931363063515,
               "position_max_abs_error_deg": 0.05969926140927602,
@@ -1085,6 +1496,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.027999683711704353,
               "position_max_abs_error_deg": 0.06438829704345934,
               "command_rms_nm": 0.5030372882327152,
@@ -1144,6 +1589,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.02602976611619657,
               "position_max_abs_error_deg": 0.06013221916875882,
@@ -1212,6 +1691,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.02697956713087932,
               "position_max_abs_error_deg": 0.06291601526099454,
               "command_rms_nm": 0.5027949952168933,
@@ -1271,6 +1784,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.024701771674782266,
               "position_max_abs_error_deg": 0.05700476815647769,
@@ -1339,6 +1886,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.027786555688450877,
               "position_max_abs_error_deg": 0.0672022090943011,
               "command_rms_nm": 0.5029943130847515,
@@ -1398,6 +1979,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.025660850867380885,
               "position_max_abs_error_deg": 0.05832749847648205,
@@ -1468,6 +2083,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.027762235606355653,
               "position_max_abs_error_deg": 0.06545744535567716,
               "command_rms_nm": 0.5029540140808514,
@@ -1527,6 +2176,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.02551884474085614,
               "position_max_abs_error_deg": 0.05904857505085288,
@@ -1595,6 +2278,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.02704473915388558,
               "position_max_abs_error_deg": 0.0679052504357399,
               "command_rms_nm": 0.502872012576732,
@@ -1654,6 +2371,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.025137221922768866,
               "position_max_abs_error_deg": 0.06292097984325111,
@@ -1722,6 +2473,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.027531338480332217,
               "position_max_abs_error_deg": 0.06289807750428625,
               "command_rms_nm": 0.5029690066408478,
@@ -1781,6 +2566,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.02594030297069312,
               "position_max_abs_error_deg": 0.058449219041975475,
@@ -1849,6 +2668,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.02727005363540204,
               "position_max_abs_error_deg": 0.06672203725481575,
               "command_rms_nm": 0.5029082843928739,
@@ -1908,6 +2761,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.025078326986640368,
               "position_max_abs_error_deg": 0.058791356260286434,
@@ -1976,6 +2863,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.027107546688269337,
               "position_max_abs_error_deg": 0.06543457179361806,
               "command_rms_nm": 0.5029277784965134,
@@ -2035,6 +2956,40 @@
                 "velocity_limit_rad_s": 20.899999618530273,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.025598065894638956,
               "position_max_abs_error_deg": 0.05849547341003238,
@@ -2186,6 +3141,8 @@
           "source_version": "v1.4 2023.10",
           "scope": "Linear speed/torque approximation plus application limit; not a thermal model. Maximum continuous torque is not continuous stall torque."
         },
+        "feedback_source": "motor_can",
+        "feedback_scope": "GM6020 CAN mechanical angle and signed integer RPM; 1 kHz nominal frame rate per v1.4. Noise is synthetic. Joint zero/direction calibration is assumed; not an IMU model or raw CAN replay.",
         "sensor": {
           "position_quantum_rad": 0.0007669903939428206,
           "velocity_quantum_rad_s": 0.10471975511965977,
@@ -2242,6 +3199,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.035561319618327106,
               "position_max_abs_error_deg": 0.08127310868611595,
@@ -2305,6 +3296,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.029250241532369502,
               "position_max_abs_error_deg": 0.07087735853769146,
               "command_rms_nm": 0.2652945725223462,
@@ -2366,6 +3391,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.027278176925282227,
               "position_max_abs_error_deg": 0.07090967445018724,
@@ -2447,6 +3506,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.025784438970269455,
               "position_max_abs_error_deg": 0.06496457378626205,
               "command_rms_nm": 0.5081047494706583,
@@ -2509,6 +3602,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.016711094128778855,
               "position_max_abs_error_deg": 0.043277729525367056,
               "command_rms_nm": 0.5084622997951079,
@@ -2570,6 +3697,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.01679351470306005,
               "position_max_abs_error_deg": 0.039037125288496,
@@ -2651,6 +3812,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.4038117697888698,
               "position_max_abs_error_deg": 1.0097346976012112,
               "command_rms_nm": 0.9893859185354373,
@@ -2713,6 +3908,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.35437269322254206,
               "position_max_abs_error_deg": 0.9109153787078417,
               "command_rms_nm": 0.9932983642084364,
@@ -2774,6 +4003,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.3763916302123929,
               "position_max_abs_error_deg": 0.9488542345045695,
@@ -2855,6 +4118,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 9.080217983573082,
               "position_max_abs_error_deg": 14.926711026807391,
               "command_rms_nm": 1.1410566438873355,
@@ -2917,6 +4214,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 9.130158111395875,
               "position_max_abs_error_deg": 15.009302466063588,
               "command_rms_nm": 1.1410499789407373,
@@ -2978,6 +4309,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 9.132457873177685,
               "position_max_abs_error_deg": 15.019578365054887,
@@ -3061,6 +4426,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.025784438970269455,
               "position_max_abs_error_deg": 0.06496457378626205,
               "command_rms_nm": 0.5081047494706583,
@@ -3123,6 +4522,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.016711094128778855,
               "position_max_abs_error_deg": 0.043277729525367056,
               "command_rms_nm": 0.5084622997951079,
@@ -3184,6 +4617,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.01679351470306005,
               "position_max_abs_error_deg": 0.039037125288496,
@@ -3265,6 +4732,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.026482453450764692,
               "position_max_abs_error_deg": 0.06209887550296451,
               "command_rms_nm": 0.5082077941223345,
@@ -3327,6 +4828,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.016221138678325635,
               "position_max_abs_error_deg": 0.04497380414355992,
               "command_rms_nm": 0.5082054228124954,
@@ -3388,6 +4923,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.016064347880074773,
               "position_max_abs_error_deg": 0.051509388656946604,
@@ -3458,6 +5027,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.024028900937165313,
               "position_max_abs_error_deg": 0.05920916325534436,
               "command_rms_nm": 0.508239931768871,
@@ -3520,6 +5123,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.01644900156121893,
               "position_max_abs_error_deg": 0.03871079273972631,
               "command_rms_nm": 0.5084263037277678,
@@ -3581,6 +5218,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.0157927808732445,
               "position_max_abs_error_deg": 0.043080802168020516,
@@ -3651,6 +5322,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.02386114672768463,
               "position_max_abs_error_deg": 0.056173415856365844,
               "command_rms_nm": 0.5079040955842165,
@@ -3713,6 +5418,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.016989469696956323,
               "position_max_abs_error_deg": 0.054140067108373637,
               "command_rms_nm": 0.5080018903896238,
@@ -3774,6 +5513,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.016723492660101043,
               "position_max_abs_error_deg": 0.0428119272486706,
@@ -3844,6 +5617,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.02490361835011783,
               "position_max_abs_error_deg": 0.057501671965363786,
               "command_rms_nm": 0.5079662633067406,
@@ -3906,6 +5713,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.015800777470260565,
               "position_max_abs_error_deg": 0.03766863586217317,
               "command_rms_nm": 0.5083352296311965,
@@ -3967,6 +5808,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.016236558936358045,
               "position_max_abs_error_deg": 0.038325964608191744,
@@ -4039,6 +5914,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.025795582929979632,
               "position_max_abs_error_deg": 0.06371179567873855,
               "command_rms_nm": 0.5081724824486997,
@@ -4101,6 +6010,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.014211154461681249,
               "position_max_abs_error_deg": 0.04290901621396128,
               "command_rms_nm": 0.5081604641037925,
@@ -4162,6 +6105,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.01605062471135384,
               "position_max_abs_error_deg": 0.04650763522757967,
@@ -4232,6 +6209,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.024839904686395214,
               "position_max_abs_error_deg": 0.060261235453897305,
               "command_rms_nm": 0.5083316436653242,
@@ -4294,6 +6305,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.016664032684803258,
               "position_max_abs_error_deg": 0.04674514782966767,
               "command_rms_nm": 0.5086849551870205,
@@ -4355,6 +6400,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.017451250025898955,
               "position_max_abs_error_deg": 0.04842541304102897,
@@ -4425,6 +6504,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.02662375122723406,
               "position_max_abs_error_deg": 0.06417825045625938,
               "command_rms_nm": 0.5082874815577559,
@@ -4487,6 +6600,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.017545404244640517,
               "position_max_abs_error_deg": 0.049971699094865395,
               "command_rms_nm": 0.5084216221755639,
@@ -4548,6 +6695,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.0168773171286838,
               "position_max_abs_error_deg": 0.05211638457996725,
@@ -4618,6 +6799,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.024350266897725386,
               "position_max_abs_error_deg": 0.05420564770663347,
               "command_rms_nm": 0.5083586987966356,
@@ -4680,6 +6895,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.01702639046523682,
               "position_max_abs_error_deg": 0.04513103470310998,
               "command_rms_nm": 0.508209561905002,
@@ -4741,6 +6990,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.017794956528691536,
               "position_max_abs_error_deg": 0.042424295713507726,
@@ -4811,6 +7094,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.02530475532923209,
               "position_max_abs_error_deg": 0.0580593341718164,
               "command_rms_nm": 0.5082285151412533,
@@ -4873,6 +7190,40 @@
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
               },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
+              },
               "position_rmse_deg": 0.015600713375982391,
               "position_max_abs_error_deg": 0.04397427608549869,
               "command_rms_nm": 0.5081242850312961,
@@ -4934,6 +7285,40 @@
                 "velocity_limit_rad_s": 33.5,
                 "tracking_error_limit_rad": 3.1415927410125732,
                 "velocity_error_filter_tau_s": 0.0
+              },
+              "feedback_timing": {
+                "period_samples": 1,
+                "transport_delay_samples": 0,
+                "startup": "initial snapshot synchronized at t=0; subsequent samples delayed",
+                "max_age_s": 0.0,
+                "channels": {
+                  "position": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "velocity": {
+                    "period_samples": 1,
+                    "delay_samples": 0,
+                    "phase_samples": 0,
+                    "delay_jitter_samples": [],
+                    "drop_every": 0
+                  },
+                  "startup": "synchronized t=0 snapshot; later acquisitions follow independent clocks",
+                  "max_position_age_s": 0.0,
+                  "max_velocity_age_s": 0.0,
+                  "dropped_acquisitions": [
+                    0,
+                    0
+                  ],
+                  "discarded_out_of_order": [
+                    0,
+                    0
+                  ],
+                  "api_age_policy": "max(position age, velocity age); preserves the oldest input age"
+                }
               },
               "position_rmse_deg": 0.015854027628719302,
               "position_max_abs_error_deg": 0.039012229952611645,

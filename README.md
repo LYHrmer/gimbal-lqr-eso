@@ -49,6 +49,12 @@
 
 三轴扩展已有独立实例与角度助手。大 Yaw → 小 Yaw → Pitch 协调层及三轴耦合闭环仍待实现，见[多轴说明](docs/multiaxis_integration.md)。
 
+### GM6020 Yaw 在命令延迟下的表现
+
+[频域分析与联合整定](docs/yaw_frequency_response.md)比较了纯状态反馈、默认控制器、只降低 ESO 补偿和联合调参四种配置。计入慢积分与 ESO 后，标称 1 ms 命令延迟下的相位裕度从默认配置的 44.84° 提高到联合整定的 53.38°。
+
+在 5 个新留出种子的合成仿真中，联合整定相对默认配置的平均配对 RMSE 在主工况增加 0.08%，在 10 ms 命令延迟下降低 67.69%。轻载叠加 10 ms 延迟的局部相位裕度仍只有 6.04°。[可选仿真参数](variants/gm6020/yaw_delay_simulation_config.h)独立提供，默认配置和下方原版对照保持不变。
+
 <details>
 <summary>历次复核与实验记录</summary>
 

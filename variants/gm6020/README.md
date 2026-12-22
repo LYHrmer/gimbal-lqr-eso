@@ -4,6 +4,8 @@
 
 本版将公共 C 内核的力矩输出换算为 GM6020 电流命令。Yaw、Pitch 各用独立实例；手瞄和自瞄在上层生成参考后接入同一控制器。
 
+研究命令延迟时，可在主机仿真中选择 [yaw_delay_simulation_config.h](yaw_delay_simulation_config.h) 的 `gm6020_yaw_delay_simulation_config()`。它只调整 Yaw 的反馈、积分和 ESO 参数。[频域和非线性对照](../../docs/yaw_frequency_response.md)保留了 500 Hz 反馈、长延迟和低惯量测试。默认 Yaw 与 Pitch 配置未变。
+
 | 项目 | 本版约定 |
 | --- | --- |
 | 命令通道 | 官方 v1.4 手册中的转矩电流控制，`I = τ / Kt` |

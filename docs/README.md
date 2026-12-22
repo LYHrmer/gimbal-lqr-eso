@@ -39,6 +39,7 @@
 - [快速开始](quickstart.md)：从默认 7 项 CTest 开始，安装 Python 依赖，再按目的复跑实验。
 - [仿真与调参](simulation.md)：Python 如何调用真实 C 控制器，如何生成参考与合成被控对象。
 - [控制模型与 C 实现](control_design.md)：动力学前馈、离散 LQR、ESO、积分和限幅对应哪些代码。
+- [GM6020 Yaw 频域分析与延迟对照](yaw_frequency_response.md)包含环路裕度、灵敏度、参考与噪声通道、C 多正弦注入和独立留出验证。
 - [算法与代码复核](algorithm_review_20261016.md)：反馈时序敏感性、首个故障保留，以及未通过完整门槛的数值候选。
 - [两轴反馈时序与 GM Pitch 诊断](feedback_review_20261017.md)：异步采样、抖动/丢帧、固定参数消融，以及未采用的源时刻 ESO 候选。
 - [协议约束下的 Pitch ESO 参数实验](../experimental/pitch_eso/README.md)：同帧角度/RPM、9 组参数及 7 种工况的固定筛选，合格后才运行新保留组。

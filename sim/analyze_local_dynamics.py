@@ -17,7 +17,10 @@ import numpy as np
 import scipy
 from scipy.linalg import expm
 
-from c_core import Config, Core, Feedback, Reference
+if __package__:
+    from .c_core import Config, Core, Feedback, Reference
+else:
+    from c_core import Config, Core, Feedback, Reference
 
 ROOT = Path(__file__).resolve().parents[1]
 HISTORY = (
@@ -51,7 +54,7 @@ def physical_zoh(inertia, damping, lag, dt):
     return discrete[:3, :3], discrete[:3, 3]
 
 
-def analytic_matrix(config, dt, physical, delay):
+def analytic_map(config, dt, physical, delay):
     """Build the complete local map independently of the C implementation.
 
     State before call k: plant(k), controller history(k-1), command queue.
@@ -79,33 +82,45 @@ def analytic_matrix(config, dt, physical, delay):
     alpha = -math.expm1(-h / tau) if tau > 0 else 1.0
     size = len(PREFIX) + delay
 
-    def step(state):
+    def step(state, inputs):
+        # Linear channels for sinusoidal tracking and sensor noise, in SI.
+        rp, rv, ra, position_noise, velocity_noise = inputs
+        position, velocity = state[0] + position_noise, state[1] + velocity_noise
         z = observer_a @ state[3:6] + observer_u * (
-            state[8] - damping * state[9]) + injection * state[0]
-        error = (1 - alpha) * state[10] - alpha * state[1]
+            state[8] - damping * state[9]) + injection * position
+        error = (1 - alpha) * state[10] + alpha * (rv - velocity)
         compensation = -c.eso_gain * z[2]
-        integral = state[6] - c.k_integral * h * state[0] if c.k_integral > 0 else 0.0
-        command = -c.k_position * state[0] + c.k_velocity * error + integral + compensation
+        integral = state[6] + c.k_integral * h * (rp - position) if c.k_integral > 0 else 0.0
+        command = (j * ra + damping * rv + c.k_position * (rp - position)
+                   + c.k_velocity * error + integral + compensation)
         held_command = state[11] if delay else command
         plant = ad @ state[:3] + bd * held_command
         queue = np.r_[state[12:], command] if delay else np.empty(0)
-        return np.r_[plant, z, integral, compensation, command, state[1], error, queue]
+        return np.r_[plant, z, integral, compensation, command, velocity, error, queue]
 
-    return np.stack([step(row) for row in np.eye(size)], axis=1)
+    ab = np.stack([step(row[:size], row[size:]) for row in np.eye(size + 5)], axis=1)
+    return ab[:, :size], ab[:, size:]
 
 
-def c_jacobian(core, config, dt, physical, delay, epsilon):
+def analytic_matrix(config, dt, physical, delay):
+    """State transition at zero reference with no measurement noise."""
+    return analytic_map(config, dt, physical, delay)[0]
+
+
+def c_jacobian(core, config, dt, physical, delay, epsilon, include_inputs=False):
     """Central finite differences of the real C controller plus the ZOH plant."""
     ad, bd = physical
     size = len(PREFIX) + delay
 
-    def step(state):
+    def step(point):
+        state = point[:size]
+        rp, rv, ra, position_noise, velocity_noise = point[size:] if include_inputs else (0.,)*5
         controller = core.init(config)
         controller.ready = True  # Linearize the running, fault-free equilibrium.
         for index, name in enumerate(HISTORY, start=3):
             setattr(controller, name, float(state[index]))
-        feedback = Feedback(float(state[0]), float(state[1]), 0.0, 0.0, True, False)
-        reference = Reference(0.0, 0.0, 0.0, 0.0, True)
+        feedback = Feedback(float(state[0]+position_noise), float(state[1]+velocity_noise), 0.0, 0.0, True, False)
+        reference = Reference(rp, rv, ra, 0.0, True)
         output = core.step(controller, feedback, reference, dt)
         if output.status != 0 or output.flags != 0:
             raise RuntimeError("Finite-difference point activated a guard or limiter.")
@@ -116,9 +131,10 @@ def c_jacobian(core, config, dt, physical, delay, epsilon):
         history = [getattr(controller, name) for name in HISTORY]
         return np.r_[plant, history, queue]
 
-    if np.max(np.abs(step(np.zeros(size)))) != 0:
+    n = size + (5 if include_inputs else 0)
+    if np.max(np.abs(step(np.zeros(n)))) != 0:
         raise RuntimeError("Zero is not an equilibrium of this configuration.")
-    basis = np.eye(size) * epsilon
+    basis = np.eye(n) * epsilon
     return np.stack([(step(row) - step(-row)) / (2 * epsilon)
                      for row in basis], axis=1)
 

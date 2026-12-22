@@ -99,6 +99,14 @@ jobs:
           python tools/generate_profile_headers.py --check
           python tools/check_motor_profiles.py --output build/ci-motor-profile-contract.json
           python -m unittest discover -s tests -p 'test_*.py'
+          python -m unittest discover -s experimental/prbs_isid/tests -p 'test_*.py'
+      - name: Cross-check frozen GM6020 Yaw gains without reselecting on holdout data
+        env:
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          python sim/analyze_frequency_response.py --selection results/yaw_frequency/selection.json --output build/ci-frequency
+          python sim/validate_yaw_candidates.py --selection results/yaw_frequency/selection.json --output build/ci-frequency/validation.json
+          python tools/check_yaw_design.py --selection results/yaw_frequency/selection.json --reports build/ci-frequency
       - name: Recompute synthetic benchmarks
         run: |
           python sim/run_benchmarks.py --output build/ci-results
