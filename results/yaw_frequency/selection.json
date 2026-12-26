@@ -8932,8 +8932,8 @@
     "include/gm6020.h": "f4eccad8d36e35f920f4605905bc876f7803af0ecbbfeea51407134854b3f136",
     "sim/optimize_yaw.py": "cffd2999efa1b93a2abad8ab04052be86f01bcfaa7bf51cf0e105b3f15d8e3c0",
     "sim/analyze_local_dynamics.py": "8b0c8df5f8c39fd0cd1590d6954610781bbb13544e0d3f56c76b395a0cb92fb7",
-    "sim/frequency_response.py": "1bfe3c52ae5cd92f6bbf9a3ad05dec53f28164169375b1391f0d1373fe4cda3e",
-    "tools/tune_lqr.py": "c8163f8ac3444488ec821bec550ed29ef9f32376e6aa77415418d2949adce33a",
+    "sim/frequency_response.py": "0b9526f2c2b909024fc784f3c5466a049cb798105b753aa89eb2cbbba781ba22",
+    "tools/tune_lqr.py": "1e691e67a12a966267ae46893b6b3c172eda632d4f655a8d4f630a4a4f0500e2",
     "profiles/gm6020_current.json": "ab13cc1bbbd0dd6967fb2b8fb3a7169513dd791c0e92061ae6a88d593fb95327",
     "build/libyaw_controller.so": "b758109b4c56d6bf06305d0a88139a7b34e76cc86d0d4e232feaa9ce2b2c23bf"
   }

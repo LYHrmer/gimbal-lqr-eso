@@ -101,6 +101,18 @@ static void test_stage1_prbs_excitation(void)
     float seq[254];
     uint16_t k;
 
+    /* 65534 clocks fit, 65536 do not. The last product wraps to 65534 in uint32_t. */
+    cfg.half_clocks = 32767U;
+    cfg.cycles = 1U;
+    assert(prbs_excitation_init(&gen, &cfg, 0.0f) == 1);
+    assert(prbs_excitation_total_clocks(&gen) == 65534U);
+    cfg.half_clocks = 32768U;
+    assert(prbs_excitation_config_valid(&cfg) == 0);
+    cfg.half_clocks = 32769U;
+    cfg.cycles = UINT16_MAX;
+    assert(prbs_excitation_init(&gen, &cfg, 0.0f) == 0);
+    cfg = prbs_excitation_default_config();
+
     /* Budget check: 0.6 * (2.2 - |known| - 0.6) clamped to [0.10, 0.70] */
     assert(fabsf(prbs_excitation_amp_budget(&cfg, 0.0f) - 0.70f) < 1e-6f);
     assert(fabsf(prbs_excitation_amp_budget(&cfg, 1.0f) - 0.36f) < 1e-5f);
@@ -151,6 +163,7 @@ static void test_stage2_nonparametric_standalone_and_noise(void)
     uint16_t clk;
     float err_true;
     float err_wrong;
+    NonparamFrfComparison detail;
 
     pcfg.ramp_clocks = 0U;
     assert(prbs_excitation_init(&gen, &pcfg, 0.0f) == 1);
@@ -194,6 +207,28 @@ static void test_stage2_nonparametric_standalone_and_noise(void)
     err_wrong = nonparam_id_compare_parametric_frf(&np_clean, j_true * 2.0f, b_true, 0.5f);
     assert(err_true >= 0.0f && err_true < 5.0f);
     assert(err_wrong > 35.0f);
+    assert(nonparam_id_compare_parametric_frf_detail(
+               &np_clean, j_true, b_true, 0.5f, &detail) == err_true);
+    assert(detail.count == NONPARAM_NUM_FREQS);
+    np_clean.coherence[0] = 0.49f;
+    np_clean.frf_mag[1] = 0.0f;
+    np_clean.frf_re[2] = NAN;
+    err_true = nonparam_id_compare_parametric_frf_detail(
+        &np_clean, j_true, b_true, 0.5f, &detail);
+    assert(detail.count == NONPARAM_NUM_FREQS - 3U);
+    assert(detail.error_pct[0] == -1.0f && detail.error_pct[1] == -1.0f &&
+           detail.error_pct[2] == -1.0f);
+    {
+        float sum = 0.0f;
+        for (uint32_t i = 3U; i < NONPARAM_NUM_FREQS; ++i) {
+            sum += detail.error_pct[i];
+        }
+        assert(fabsf(sum / (float)detail.count - err_true) < 1e-5f);
+    }
+    np_clean.ready = 0U;
+    assert(nonparam_id_compare_parametric_frf_detail(
+               &np_clean, j_true, b_true, 0.5f, &detail) == -1.0f);
+    assert(detail.count == 0U && detail.error_pct[7] == -1.0f);
 
     /* Heavy uncorrelated noise must drop Stage 2 coherence sharply. */
     assert(np_noisy.ready == 1U);
@@ -274,6 +309,8 @@ static void test_pitch_3stage_pipeline_and_gravity_ff_invariance(void)
     run_closed_loop_sim(&base, &sc);
     assert(base.run_count == 1U);
     assert(base.valid == 1U);
+    assert(base.published_run == 1U);
+    assert(base.quality == PRBS_ISID_QUALITY_OK && base.review_flags == 0U);
     assert(base.fail_reason == (uint8_t)PRBS_ISID_FAIL_NONE);
 
     /* Stage 1 checks */
@@ -322,12 +359,14 @@ static void test_coulomb_gyro_check_and_coherence_gate(void)
     PrbsIsid attenuated;
     PrbsIsid low_coh;
     SimCase sc = {
-        PRBS_ISID_MODE_PITCH, 0.035f, 0.25f, 0.08f, 1.0f, 0.0f, 1.0f, 0.0f, 30000U
+        PRBS_ISID_MODE_PITCH, 0.035f, 0.25f, 0.08f, 1.0f, 0.0f, 1.0f, 0.0f, 20600U
     };
 
     assert(prbs_isid_init(&with_coulomb, &cfg) == 1);
     run_closed_loop_sim(&with_coulomb, &sc);
     assert(with_coulomb.valid == 1U);
+    assert(with_coulomb.quality == PRBS_ISID_QUALITY_REVIEW);
+    assert(with_coulomb.review_flags == PRBS_ISID_REVIEW_FRF_ERROR);
     assert(with_coulomb.nonparam_coherence_mean > 0.85f);
     /* J stays accurate even with Coulomb friction, while 3-param B inflates. */
     assert(fabsf(with_coulomb.j_kg_m2 - sc.j_true) / sc.j_true < 0.03f);
@@ -340,6 +379,8 @@ static void test_coulomb_gyro_check_and_coherence_gate(void)
     assert(prbs_isid_init(&attenuated, &cfg) == 1);
     run_closed_loop_sim(&attenuated, &sc);
     assert(attenuated.valid == 1U);
+    assert(attenuated.quality == PRBS_ISID_QUALITY_REVIEW);
+    assert(attenuated.review_flags == PRBS_ISID_REVIEW_GYRO_SCALE);
     assert(fabsf(attenuated.gyro_scale - 0.8f) < 0.02f);
     assert(attenuated.gyro_corr > 0.995f);
     /* Corrected J = measured_J * alpha recovers true inertia closely. */
@@ -357,7 +398,68 @@ static void test_coulomb_gyro_check_and_coherence_gate(void)
     run_closed_loop_sim(&low_coh, &sc);
     assert(low_coh.run_count == 1U);
     assert(low_coh.valid == 0U);
+    assert(low_coh.quality == PRBS_ISID_QUALITY_REJECTED);
+    assert(low_coh.published_run == 0U);
     assert(low_coh.fail_reason == (uint8_t)PRBS_ISID_FAIL_LOW_COHERENCE);
+}
+
+static void test_advisory_limits_and_missing_data(void)
+{
+    PrbsIsidConfig cfg = prbs_isid_default_yaw_config();
+    PrbsIsid id;
+    NonparamId np;
+    const uint8_t all_mismatch = PRBS_ISID_REVIEW_FRF_ERROR |
+                                 PRBS_ISID_REVIEW_GYRO_SCALE | PRBS_ISID_REVIEW_GYRO_CORR;
+
+    assert(prbs_isid_review_flags(&cfg, 80.0f, 8U, 0.5f, 0.6f) == all_mismatch);
+    assert(prbs_isid_review_flags(&cfg, -1.0f, 0U, NAN, NAN) ==
+           (PRBS_ISID_REVIEW_FRF_COVERAGE | PRBS_ISID_REVIEW_GYRO_UNAVAILABLE));
+    assert(prbs_isid_review_flags(&cfg, 1.0f, 1U, 1.0f, 1.0f) == PRBS_ISID_REVIEW_FRF_COVERAGE);
+    assert(nonparam_id_init(&np, 0.04f, 5.08f) == 1);
+    nonparam_id_push_window(&np, 1.0f, 0.5f, 0.0f, 0.02f);
+    nonparam_id_finalize(&np);
+    assert(np.gyro_check_available == 0U);
+
+    cfg.review_scale_tol = 0.25f;
+    cfg.review_frf_max_pct = 10.0f;
+    cfg.review_corr_min = 0.95f;
+    cfg.review_min_bins = 6U;
+    cfg.gyro_encoder_sign = -1;
+    assert(prbs_isid_review_flags(&cfg, 10.0f, 6U, -0.75f, -0.95f) == 0U);
+    assert(prbs_isid_review_flags(&cfg, 10.1f, 5U, -0.75f, -0.94f) ==
+           (PRBS_ISID_REVIEW_FRF_ERROR | PRBS_ISID_REVIEW_FRF_COVERAGE | PRBS_ISID_REVIEW_GYRO_CORR));
+    cfg.review_corr_min = 1.1f;
+    assert(prbs_isid_init(&id, &cfg) == 0);
+    cfg.review_corr_min = NAN;
+    assert(prbs_isid_init(&id, &cfg) == 0);
+    cfg.review_corr_min = 0.0f;
+    assert(prbs_isid_init(&id, &cfg) == 1 && id.config.review_corr_min > 0.0f);
+    cfg.gyro_encoder_sign = 2;
+    assert(prbs_isid_init(&id, &cfg) == 0);
+}
+
+static void test_prior_publication_on_failure(void)
+{
+    PrbsIsidConfig cfg = prbs_isid_default_yaw_config();
+    PrbsIsid id;
+    SimCase sc = {
+        PRBS_ISID_MODE_YAW, 0.038f, 0.24f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 20600U
+    };
+    float first_j;
+    assert(prbs_isid_init(&id, &cfg) == 1);
+    assert(id.quality == PRBS_ISID_QUALITY_PENDING && id.published_run == 0U);
+    run_closed_loop_sim(&id, &sc);
+    assert(id.published_run == 1U && id.quality == PRBS_ISID_QUALITY_OK);
+    first_j = id.j_kg_m2;
+    /* Complete a second run with no motion and no encoder data. */
+    for (uint32_t k = 0U; k < 21000U && id.run_count < 2U; ++k) {
+        (void)prbs_isid_apply(&id, 0.0f, 10.0f, 0.0f);
+        prbs_isid_update(&id, 0.0f, 0.0f, 0.0f, DT_S);
+    }
+    assert(id.run_count == 2U && id.valid == 0U);
+    assert(id.quality == PRBS_ISID_QUALITY_REJECTED);
+    assert(id.review_flags == (PRBS_ISID_REVIEW_FRF_COVERAGE | PRBS_ISID_REVIEW_GYRO_UNAVAILABLE));
+    assert(id.published_run == 1U && id.j_kg_m2 == first_j && id.j_live == 0.0f);
 }
 
 static void test_yaw_mode_rearm_abort_and_safety_gates(void)
@@ -373,6 +475,7 @@ static void test_yaw_mode_rearm_abort_and_safety_gates(void)
     run_closed_loop_sim(&id, &sc);
     assert(id.run_count >= 2U);
     assert(id.valid == 1U);
+    assert(id.quality == PRBS_ISID_QUALITY_PENDING);
     assert(id.nonparam_coherence_mean > 0.98f);
     assert(id.frf_match_err_pct >= 0.0f && id.frf_match_err_pct < 6.0f);
     assert(fabsf(id.j_kg_m2 - sc.j_true) / sc.j_true < 0.015f);
@@ -380,6 +483,7 @@ static void test_yaw_mode_rearm_abort_and_safety_gates(void)
 
     /* Explicit abort stops run and enters WAIT. */
     prbs_isid_abort(&id);
+    assert(id.quality == PRBS_ISID_QUALITY_ABORTED && id.published_run == 2U);
     assert(prbs_isid_active(&id) == 0);
     assert(id.state == (uint8_t)PRBS_ISID_STATE_WAIT);
 
@@ -437,7 +541,9 @@ int main(void)
     test_config_validation_and_disabled_passthrough();
     test_pitch_3stage_pipeline_and_gravity_ff_invariance();
     test_coulomb_gyro_check_and_coherence_gate();
+    test_advisory_limits_and_missing_data();
+    test_prior_publication_on_failure();
     test_yaw_mode_rearm_abort_and_safety_gates();
-    printf("PASS: test_prbs_isid (all 7 3-stage test suites passed)\n");
+    printf("PASS: test_prbs_isid (all 9 3-stage test suites passed)\n");
     return 0;
 }

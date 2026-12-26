@@ -95,7 +95,13 @@ typedef struct {
     double fit_enc2;
     double fit_enc_gyro;
     double fit_gyro2;
+    uint8_t gyro_check_available;            /* Both integrated gyro and encoder moved */
 } NonparamId;
+
+typedef struct {
+    float error_pct[NONPARAM_NUM_FREQS];     /* Relative complex errors, -1 for skipped bins */
+    uint8_t count;                           /* Bins contributing to the arithmetic mean */
+} NonparamFrfComparison;
 
 /* Initialize Stage 2 non-parametric estimator for window_s (0.04 s) and segment_s (5.08 s). */
 int nonparam_id_init(NonparamId *np, float window_s, float segment_s);
@@ -127,6 +133,12 @@ void nonparam_id_finalize(NonparamId *np);
 float nonparam_id_compare_parametric_frf(const NonparamId *np,
                                          float j_kg_m2, float b_nm_s_rad,
                                          float min_coherence);
+
+/* Same comparison with optional per-bin evidence. */
+float nonparam_id_compare_parametric_frf_detail(const NonparamId *np,
+                                                float j_kg_m2, float b_nm_s_rad,
+                                                float min_coherence,
+                                                NonparamFrfComparison *detail);
 
 #ifdef __cplusplus
 }

@@ -4,11 +4,19 @@ import argparse
 import json
 import math
 from pathlib import Path
+import sys
 
 import numpy as np
 import scipy
 from scipy.linalg import solve_discrete_are
 from scipy.signal import cont2discrete
+
+ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
+
+from sim.analyze_local_dynamics import physical_zoh
+from sim.frequency_response import ReturnRatio
 
 
 def design_lqr(inertia=0.039, damping=0.30, dt=0.001,
@@ -50,6 +58,54 @@ def design_lqr(inertia=0.039, damping=0.30, dt=0.001,
     }
 
 
+def timing_loop(design, delay_samples, tau_ms):
+    """Close the unmodified state feedback around a queued, optionally lagged ZOH plant."""
+    if type(delay_samples) is not int or not 0 <= delay_samples <= 64:
+        raise ValueError("command delay must be an integer from 0 to 64 samples")
+    if type(tau_ms) not in (int, float) or not math.isfinite(tau_ms) or tau_ms < 0:
+        raise ValueError("torque lag must be finite and nonnegative")
+    p = design["parameters"]
+    if tau_ms:
+        a, b = physical_zoh(p["inertia"], p["damping"], tau_ms / 1000., p["dt"])
+    else:
+        a, b = np.array(design["ad"]), np.array(design["bd"])[:, 0]
+    n = len(a)
+    size = n + delay_samples
+    opened = np.zeros((size, size))
+    opened[:n, :n] = a
+    command = np.zeros(size)
+    command[:2] = -design["gain"]["k_position"], -design["gain"]["k_velocity"]
+    injection = np.zeros(size)
+    if delay_samples:
+        opened[:n, n] = b
+        opened[n:-1, n+1:] = np.eye(delay_samples - 1)
+        injection[-1] = 1.
+    else:
+        injection[:] = b
+    return ReturnRatio(p["dt"], opened + np.outer(injection, command), command, injection)
+
+
+def timing_check(design, delay_samples, tau_ms, min_pm_deg=45., min_gm_db=6., max_ms=2.):
+    if not (all(math.isfinite(x) for x in (min_pm_deg, min_gm_db, max_ms))
+            and 0 <= min_pm_deg <= 180 and min_gm_db >= 0 and max_ms >= 1):
+        raise ValueError("invalid screening thresholds")
+    m = timing_loop(design, delay_samples, tau_ms).margins()
+    warnings = []
+    if not m["stable"]:
+        warnings.append("unstable_with_timing")
+    else:
+        if m["pm_deg"] is None or m["pm_deg"] < min_pm_deg:
+            warnings.append("phase_margin_low_or_unknown")
+        if m["gm_up_db"] is None or m["gm_up_db"] < min_gm_db:
+            warnings.append("gain_margin_low_or_unknown")
+        if m["ms"] > max_ms:
+            warnings.append("sensitivity_peak_high")
+    return dict(delay_samples=delay_samples, tau_ms=tau_ms, margins=m, warnings=warnings,
+                passed=not warnings, thresholds=dict(min_pm_deg=min_pm_deg,
+                min_gm_up_db=min_gm_db, max_ms=max_ms),
+                scope="Local state feedback only. No ESO, integral, limits or hardware guarantee.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inertia", type=float, default=.039, help="kg m^2, assumed load")
@@ -58,18 +114,44 @@ def main():
     parser.add_argument("--q-position", type=float, default=1600.)
     parser.add_argument("--q-velocity", type=float, default=1.)
     parser.add_argument("--r-torque", type=float, default=.2)
+    parser.add_argument("--command-delay-samples", type=int, help="integer command queue length")
+    parser.add_argument("--torque-lag-ms", type=float, help="first-order time constant, in ms")
+    parser.add_argument("--timing-report", type=Path, help="use a validated log fit as a stress case")
+    parser.add_argument("--min-pm-deg", type=float, default=45.)
+    parser.add_argument("--min-gm-db", type=float, default=6.)
+    parser.add_argument("--max-ms", type=float, default=2., help="maximum sensitivity peak Ms")
+    parser.add_argument("--require-margins", action="store_true", help="fail on timing warnings")
     parser.add_argument("--output", type=Path, default=Path("results/lqr_design.json"))
     args = parser.parse_args()
     try:
         result = design_lqr(args.inertia, args.damping, args.dt,
                             args.q_position, args.q_velocity, args.r_torque)
-    except ValueError as error:
+        delay, tau = args.command_delay_samples, args.torque_lag_ms
+        if args.timing_report:
+            from tools.actuator_timing import load_stress_timing
+            if delay is not None or tau is not None:
+                raise ValueError("choose a timing report or manual timing, not both")
+            if args.timing_report.resolve() == args.output.resolve():
+                raise ValueError("refusing to overwrite the timing report")
+            delay, tau = load_stress_timing(args.timing_report, args.dt)
+        if args.require_margins and delay is None and tau is None:
+            raise ValueError("--require-margins needs explicit timing or a timing report")
+        check = timing_check(result, delay or 0, tau or 0., args.min_pm_deg, args.min_gm_db, args.max_ms)
+        check["source"] = ("readback_stress_only" if args.timing_report else
+                           "ideal" if delay is None and tau is None else "manual")
+        result["timing_check"] = check
+        if ((ROOT / "profiles") in args.output.resolve().parents or args.output.is_symlink()
+                or (args.output.exists() and args.output.stat().st_nlink > 1)):
+            raise ValueError("output must not overwrite a profile or a linked file")
+    except (OSError, ArithmeticError, ValueError, np.linalg.LinAlgError) as error:
         parser.error(str(error))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
     print(json.dumps({key: result[key] for key in
-                      ("gain", "closed_loop_poles", "spectral_radius", "scope")}, indent=2))
+                      ("gain", "closed_loop_poles", "spectral_radius", "timing_check", "scope")}, indent=2))
     print(f"Saved {args.output}")
+    if args.require_margins and not check["passed"]:
+        raise SystemExit("timing stress check failed")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>云台记录回放</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1240px;background:#10171f;color:#ecf2f8;font:15px/1.6 system-ui,sans-serif;padding:20px}
+header,nav,.row,.legend{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:22px}h2{font-size:15px}
+small,footer,#source{color:#a8bed3;overflow-wrap:anywhere}#source{margin:5px 0 16px}
+#summary{color:#68dfcd}#event{color:#ffc076}
+nav{background:#1a2531;padding:12px 16px;border-radius:8px;position:sticky;top:0}
+button,select{font:inherit;color:inherit;border:1px solid #45566b;background:#213044;border-radius:5px;padding:4px 9px;cursor:pointer}
+button:hover{border-color:#68dfcd}button:disabled{opacity:.5}#clock{margin-left:auto;font-variant-numeric:tabular-nums}
+input{width:100%;accent-color:#68dfcd;cursor:pointer}
+section{border-bottom:1px solid #344052;padding:14px 0}
+.legend{font-variant-numeric:tabular-nums;font-size:14px}
+canvas{display:block;width:100%;height:clamp(130px,18vh,205px);cursor:crosshair;touch-action:pan-y}
+footer{font-size:13px;margin-top:15px}#marks{max-width:210px}
+</style>
+<header><h1>云台记录回放</h1><span id="summary"></span></header>
+<p id="source">请用 analyze_gimbal_log.py 的 --replay 生成带数据的离线文件。</p>
+<main hidden>
+<nav>
+<button id="play">播放</button><button id="prev">前一拍</button><button id="next">后一拍</button>
+<select id="speed" aria-label="速度"><option value=".1">0.1×</option><option value=".25" selected>0.25×</option><option value="1">1×</option></select>
+<select id="span" aria-label="时间窗口"><option value="0">全程</option><option value="1">1 秒</option><option value=".2">200 ms</option><option value=".05">50 ms</option></select>
+<select id="marks" aria-label="事件"><option value="">定位事件</option></select>
+<output id="clock"></output>
+<input id="seek" type="range" aria-label="样本" min="0" value="0">
+<div id="event"></div>
+</nav>
+<div id="charts"></div>
+<footer>只读离线记录 · 点击曲线或拖动游标查看原始采样。橙条表示限幅，紫条表示未更新反馈。回读是电机估计值，重复数值不一定表示旧帧。</footer>
+</main>
+<script>
+'use strict';
+const data=/*CAPTURE*/null;
+const $=id=>document.getElementById(id);
+if (data) start(data);
+function start(d) {
+  const t=d.t_s,n=t.length,q=d.quality,stages=['','静止','慢扫','多正弦','验证'];
+  const colors=['#67ddce','#ffb469'], plots=[];
+  let k=0, lo=0, hi=n-1, playback=null;
+  document.querySelector('main').hidden=false;
+  $('summary').textContent=q.axis.toUpperCase()+'   ·   '+n+' 拍   ·   限幅 '+q.clipped_count+' 拍';
+  $('source').textContent=d.name+'   /   '+q.format+'   /   '+(q.angle_frame==='absolute'?'绝对角':'相对起点')+
+    '   /   '+(q.two_tick_hold_suspected?'回读疑似两拍保持':d.fb_new?'有新帧标志':'无新帧标志');
+  $('seek').max=n-1;
+  for(let i=0;i<n;i++){
+    const tags=[];
+    if (d.stage && d.stage[i]!==d.stage[i-1]) tags.push(stages[d.stage[i]]);
+    if (d.clipped[i] && !d.clipped[i-1]) tags.push('限幅开始');
+    if (d.fb_new && !d.fb_new[i] && (i===0||d.fb_new[i-1])) tags.push('无新帧');
+    if (tags.length) $('marks').add(new Option(t[i].toFixed(4)+' s · '+tags.join(' / '),i));
+  }
+  function chart(title, series) {
+    const section=document.createElement('section');
+    section.innerHTML='<div class="row"><h2></h2><div class="legend"></div></div><canvas></canvas>';
+    section.querySelector('h2').textContent=title;
+    const canvas=section.querySelector('canvas');
+    const labels=series.map((item,i)=>{
+      const label=document.createElement('span');
+      label.style.color=colors[i];section.querySelector('.legend').append(label);return label;
+    });
+    canvas.onpointerdown=e=>{
+      const x=(e.offsetX-58)/(canvas.clientWidth-78);
+      seek(nearest(t[lo]+Math.min(1,Math.max(0,x))*(t[hi]-t[lo])));
+    };
+    $('charts').append(section);
+    plots.push({canvas,series,labels});
+  }
+  chart(q.unit==='A'?'电流 / A':'力矩 / N·m',[['命令',d.command],['回读',d.feedback]]);
+  const angle=[['实测',d.angle_rad]];
+  if(d.reference_rad) angle.push(['目标',d.reference_rad]);
+  chart('角度 / rad',angle);
+  chart('角速度 / rad/s',[['实测',d.velocity_rad_s]]);
+  function nearest(time){
+    let i=0,j=n-1;
+    while(i<j){const m=(i+j)>>1;if(t[m]<time)i=m+1;else j=m;}
+    return i>0 && time-t[i-1]<t[i]-time?i-1:i;
+  }
+  function draw(){
+    const span=+$('span').value || t[n-1],start=Math.max(0,Math.min(t[k]-span/2,t[n-1]-span));
+    lo=nearest(start);hi=nearest(start+span);
+    $('clock').textContent=t[k].toFixed(6)+' s   /   #'+k;
+    $('seek').value=k;
+    $('event').textContent=[d.stage?stages[d.stage[k]]:'', d.clipped[k]?'限幅':'未限幅',
+      d.fb_new?(d.fb_new[k]?'新反馈':'无新反馈'):'新帧未知',
+      !k?'':d.feedback[k]===d.feedback[k-1]?'回读数值保持':'回读数值变化'].filter(Boolean).join('   ·   ');
+    for(const {canvas,series,labels} of plots) {
+      const g=canvas.getContext('2d'),r=devicePixelRatio,W=canvas.clientWidth,H=canvas.clientHeight;
+      canvas.width=W*r;canvas.height=H*r;g.scale(r,r);g.font='12px monospace';
+      let a=Infinity,b=-Infinity;
+      for(const [,v] of series)for(let i=lo;i<=hi;i++){a=Math.min(a,v[i]);b=Math.max(b,v[i]);}
+      if(b===a){a-=.01;b+=.01;}
+      const x=i=>58+(W-78)*(t[i]-t[lo])/(t[hi]-t[lo]), y=v=>H-30-(H-45)*(v-a)/(b-a);
+      g.fillStyle='#a8bed3';
+      for(const v of [a,(a+b)/2,b]){
+        g.fillText(v.toFixed(3),1,y(v)+4);g.fillStyle='#2c3b4c';g.fillRect(58,y(v),W-78,1);g.fillStyle='#a8bed3';
+      }
+      for(let j=0;j<=2;j++)g.fillText((t[lo]+(t[hi]-t[lo])*j/2).toFixed(3)+'s',35+(W-85)*j/2,H-4);
+      for(let i=lo;i<=hi;i++){
+        const width=Math.max(1,i===hi?1:x(i+1)-x(i));
+        if(d.clipped[i]){g.fillStyle='#ffb469';g.fillRect(x(i),1,width,3);}
+        if(d.fb_new && !d.fb_new[i]){g.fillStyle='#be9bff';g.fillRect(x(i),5,width,3);}
+      }
+      series.forEach(([name,v],j)=>{
+        labels[j].textContent=name+'  '+v[k].toFixed(5);
+        g.beginPath();g.strokeStyle=colors[j];g.lineWidth=1.5;
+        for(let i=lo;i<=hi;i++)g.lineTo(x(i),y(v[i]));g.stroke();
+      });
+      g.fillStyle='#eef6ff';g.fillRect(x(k),8,1,H-33);
+    }
+  }
+  function stop(){cancelAnimationFrame(playback);playback=null;$('play').textContent='播放';}
+  function seek(i){stop();k=Math.max(0,Math.min(n-1,i));draw();}
+  $('prev').onclick=()=>seek(k-1);$('next').onclick=()=>seek(k+1);
+  $('seek').oninput=e=>seek(+e.target.value);
+  $('marks').onchange=e=>{if(e.target.value!=='')seek(+e.target.value);e.target.value='';};
+  $('span').onchange=draw;$('speed').onchange=stop;
+  $('play').onclick=()=>{
+    if(playback!==null)return stop();
+    if(k===n-1)k=0;
+    const begin=performance.now(),from=t[k];$('play').textContent='暂停';
+    function tick(now){
+      k=nearest(from+(now-begin)*.001*+$('speed').value);draw();
+      if(k===n-1)stop();else playback=requestAnimationFrame(tick);
+    }
+    playback=requestAnimationFrame(tick);
+  };
+  window.addEventListener('resize',draw);draw();
+}
+</script>
+</html>

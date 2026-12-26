@@ -95,13 +95,16 @@ Python 环境、两种电机的仿真和固定原版 C 对照命令见 [快速�
 
 ## 模型辨识与参数整定
 
-**“小幅”指几度？闭环带宽能决定激励频带吗？** [幅值与频带](docs/system_identification.md#幅值与频带) 区分了输入幅值与实际摆幅，也解释了模型的目标频带和已验证范围有什么区别。
+**连续跟踪看角度误差，快速换向看多久能稳住。** 在 DM4310 Yaw 的标称仿真中，联合调整 LQR 和 ESO 后，跟踪误差降低了 31%，换向恢复时间从 121 ms 缩短到 72 ms。另一组跟踪误差更小，换向却用了 153 ms。
 
-先校准力矩标度、时序和机构坐标，再估计每轴的惯量、阻尼、摩擦与 Pitch 重力。现有 LQR 工具可接收辨识后的 `J/B/dt`；权重、ESO 带宽和积分仍需经过独立闭环验证。
+| 手头有什么 | 从这里开始 |
+| --- | --- |
+| 只有电脑 | [跑一次 DM4310 Yaw 联合整定](docs/yaw_tracking.md)，比较不同 LQR 权重和 ESO 参数下的跟踪、超调和力矩 |
+| 有 CSV 或 SYSI 记录 | [回放与交叉验证](docs/gimbal_log_review.md)，用一条记录拟合命令到回读的动态，换一条轨迹检验预测 |
+| 准备采集数据 | [选择激励幅值和频带](docs/system_identification.md#幅值与频带)，按下表选电机接口 |
+| 想从力矩日志推到反馈增益 | [三仓 Yaw 实验](docs/system_identification.md#yaw-轴合成闭环实验)，辨识惯量和阻尼，求解离散 LQR，再用 C 内核复现 801 拍轨迹 |
 
-想先跑通完整流程，可以做 [Yaw 轴合成闭环实验](docs/system_identification.md#yaw-轴合成闭环实验)。从两组力矩日志估计惯量和阻尼，再设计离散 LQR，最后用本仓库的 C 控制器对照 801 拍 Python 参考轨迹。
-
-[辨识与整定总览](docs/system_identification.md) 解释数据怎样变成模型，以及哪些工作已经实现。实机操作先选下面对应的一行：
+### 按电机选择采集方式
 
 | 辨识文档与数据模板 | 数据与标度重点 |
 | --- | --- |
@@ -112,10 +115,10 @@ Python 环境、两种电机的仿真和固定原版 C 对照命令见 [快速�
 
 ### 两个实验模块
 
-- [PRBS-ISID](experimental/prbs_isid/README.md) 是独立的 C11 台架实验，包含 PRBS 激励、非参数分析和 ISID 参数辨识三个阶段，附电脑端闭环测试程序。
+- [PRBS-ISID](experimental/prbs_isid/README.md) 用 C11 完成台架激励、频响分析和参数辨识。`prbs_isid_model_ready()` 汇总本轮的拟合、频响和传感器对照结果。
 - [在线 RLS](experimental/online_rls/README.md) 由 C 估计器递推候选参数，Python 负责数据窗口和激励判断。[数值验证与反例](results/online_rls/README.md) 记录了噪声、时序错位和标度错误造成的偏差。
 
-**拟合误差小，能说明控制效果更好吗？** 仅凭拟合结果还无法判断。模型预测和闭环性能需要分别验证。完整实测日志前端、实测参数导出、自动整定与运行中增益切换尚未实现。
+从动力学参数到前馈、LQR 和 ESO 的分工，见[辨识与整定总览](docs/system_identification.md)。
 
 ## 接入 STM32
 

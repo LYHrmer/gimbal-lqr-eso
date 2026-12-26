@@ -33,6 +33,24 @@ typedef enum {
     PRBS_ISID_FAIL_SATURATION = 6
 } PrbsIsidFailReason;
 
+/* Advisory only. Publication remains governed by valid/fail_reason. */
+typedef enum {
+    PRBS_ISID_QUALITY_PENDING = 0,
+    PRBS_ISID_QUALITY_OK = 1,
+    PRBS_ISID_QUALITY_REVIEW = 2,
+    PRBS_ISID_QUALITY_REJECTED = 3,
+    PRBS_ISID_QUALITY_ABORTED = 4
+} PrbsIsidQuality;
+
+typedef enum {
+    PRBS_ISID_REVIEW_FRF_ERROR = 1U,
+    PRBS_ISID_REVIEW_FRF_COVERAGE = 2U,
+    PRBS_ISID_REVIEW_GYRO_SCALE = 4U,
+    PRBS_ISID_REVIEW_GYRO_CORR = 8U,
+    PRBS_ISID_REVIEW_GYRO_UNAVAILABLE = 16U,
+    PRBS_ISID_REVIEW_INVALID_CONFIG = 32U
+} PrbsIsidReviewFlag;
+
 typedef struct {
     uint8_t mode;                  /* PrbsIsidMode: PITCH or YAW (DISABLED = pass-through) */
     float window_s;                /* ISID window == PRBS clock period (default 0.04 s) */
@@ -61,6 +79,12 @@ typedef struct {
     uint32_t min_fit_windows;      /* Minimum unsaturated regression windows required */
     float vaf_min_percent;         /* Minimum 3-param VAF (%) to publish J/B */
     float sign_eps_rad_s;          /* Smoothing scale for tanh(omega / eps) Coulomb term */
+    /* Example review thresholds. Zero-initialized extensions use bench defaults. */
+    float review_frf_max_pct;      /* Mean relative complex error, percent */
+    float review_scale_tol;        /* Max distance from expected signed unit scale */
+    float review_corr_min;         /* Minimum sign-aligned gyro/encoder correlation */
+    uint8_t review_min_bins;       /* Minimum number of usable frequency bins */
+    int8_t gyro_encoder_sign;       /* +1 same direction, -1 opposite, 0 defaults to +1 */
 } PrbsIsidConfig;
 
 /*
@@ -135,6 +159,7 @@ typedef struct {
     uint8_t initialized;
     uint8_t seeded;
     uint8_t yaw_rearm_disabled;
+    uint8_t window_saturated;    /* Any torque sample in this trapezoidal window >= 98% limit */
     uint16_t sat_windows;
     uint16_t all_windows;
 
@@ -151,6 +176,12 @@ typedef struct {
     float sum_torque_dt;
     float sum_enc_rad;
     float window_time;
+
+    /* Cross-checks never alter the controller, excitation, valid or published J/B. */
+    uint8_t quality;              /* PrbsIsidQuality of this attempt */
+    uint8_t review_flags;         /* OR of PrbsIsidReviewFlag on completion */
+    uint16_t published_run;       /* run_count at last publication, zero if none */
+    NonparamFrfComparison frf_comparison; /* Last completed run, like frf_match_err_pct */
 } PrbsIsid;
 
 /* Default bench configurations matching GM6020 Pitch/Yaw bench parameters. */
@@ -159,6 +190,11 @@ PrbsIsidConfig prbs_isid_default_yaw_config(void);
 
 /* Returns 1 on valid config and clean initialization, 0 otherwise. */
 int prbs_isid_init(PrbsIsid *id, const PrbsIsidConfig *config);
+
+/* Recheck recorded summaries with initialized limits. Pass -1 for missing FRF
+ * error and NAN for missing gyro checks. This function never publishes a model. */
+uint8_t prbs_isid_review_flags(const PrbsIsidConfig *cfg, float frf_error_pct,
+                               uint8_t frf_bins, float gyro_scale, float gyro_corr);
 
 /*
  * Stage 1 injection point: superimpose PRBS torque on top of the closed-loop
@@ -184,6 +220,10 @@ void prbs_isid_update(PrbsIsid *id, float torque_nm, float gyro_rad_s,
 
 /* Returns 1 while PRBS excitation is active (caller should latch reference). */
 int prbs_isid_active(const PrbsIsid *id);
+
+/* Strict check for an offline tuning candidate at the end of this attempt.
+ * Only use when gyro and encoder observe the same motion in calibrated units. */
+int prbs_isid_model_ready(const PrbsIsid *id);
 
 /* Abort an active run immediately (e.g. emergency stop or mode switch). */
 void prbs_isid_abort(PrbsIsid *id);

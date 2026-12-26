@@ -35,10 +35,68 @@ static PrbsExcitationConfig make_prbs_config(const PrbsIsidConfig *cfg)
     return pcfg;
 }
 
+static void review_defaults(PrbsIsidConfig *cfg)
+{
+    if (cfg->review_frf_max_pct == 0.0f) {
+        cfg->review_frf_max_pct = 30.0f;
+    }
+    if (cfg->review_scale_tol == 0.0f) {
+        cfg->review_scale_tol = 0.15f;
+    }
+    if (cfg->review_corr_min == 0.0f) {
+        cfg->review_corr_min = 0.90f;
+    }
+    if (cfg->review_min_bins == 0U) {
+        cfg->review_min_bins = 4U;
+    }
+    if (cfg->gyro_encoder_sign == 0) {
+        cfg->gyro_encoder_sign = 1;
+    }
+}
+
+static int review_config_valid(const PrbsIsidConfig *cfg)
+{
+    return cfg != NULL &&
+           isfinite(cfg->review_frf_max_pct) && cfg->review_frf_max_pct > 0.0f &&
+           isfinite(cfg->review_scale_tol) && cfg->review_scale_tol > 0.0f &&
+           isfinite(cfg->review_corr_min) && cfg->review_corr_min > 0.0f &&
+           cfg->review_corr_min <= 1.0f &&
+           cfg->review_min_bins > 0U && cfg->review_min_bins <= NONPARAM_NUM_FREQS &&
+           (cfg->gyro_encoder_sign == 1 || cfg->gyro_encoder_sign == -1);
+}
+
+uint8_t prbs_isid_review_flags(const PrbsIsidConfig *cfg, float frf_error_pct,
+                               uint8_t frf_bins, float gyro_scale, float gyro_corr)
+{
+    uint8_t flags = 0U;
+    if (!review_config_valid(cfg)) {
+        return PRBS_ISID_REVIEW_INVALID_CONFIG;
+    }
+    if (!isfinite(frf_error_pct) || frf_error_pct < 0.0f ||
+        frf_bins < cfg->review_min_bins || frf_bins > NONPARAM_NUM_FREQS) {
+        flags |= PRBS_ISID_REVIEW_FRF_COVERAGE;
+    }
+    if (isfinite(frf_error_pct) && frf_error_pct > cfg->review_frf_max_pct) {
+        flags |= PRBS_ISID_REVIEW_FRF_ERROR;
+    }
+    if (!isfinite(gyro_scale) || !isfinite(gyro_corr) || fabsf(gyro_corr) > 1.0f) {
+        flags |= PRBS_ISID_REVIEW_GYRO_UNAVAILABLE;
+    } else {
+        const float sign = (float)cfg->gyro_encoder_sign;
+        if (fabsf(gyro_scale - sign) > cfg->review_scale_tol) {
+            flags |= PRBS_ISID_REVIEW_GYRO_SCALE;
+        }
+        if (gyro_corr * sign < cfg->review_corr_min) {
+            flags |= PRBS_ISID_REVIEW_GYRO_CORR;
+        }
+    }
+    return flags;
+}
+
 static int config_valid(const PrbsIsidConfig *cfg)
 {
     PrbsExcitationConfig pcfg;
-    if (cfg == NULL) {
+    if (!review_config_valid(cfg)) {
         return 0;
     }
     if (cfg->mode > (uint8_t)PRBS_ISID_MODE_YAW) {
@@ -83,9 +141,16 @@ static int config_valid(const PrbsIsidConfig *cfg)
     return 1;
 }
 
+static uint8_t near_torque_limit(const PrbsIsid *id, float torque)
+{
+    return (fabsf(torque) >= 0.98f * id->config.torque_limit_nm) ? 1U : 0U;
+}
+
 static void window_reset(PrbsIsid *id, float torque, float velocity, float enc_rad)
 {
     id->seeded = 1U;
+    /* The right endpoint is also the first sample of the next trapezoid. */
+    id->window_saturated = near_torque_limit(id, torque);
     id->last_torque = torque;
     id->last_velocity = velocity;
     id->last_enc_rad = enc_rad;
@@ -123,6 +188,13 @@ static void run_start(PrbsIsid *id)
 
     id->sat_windows = 0U;
     id->all_windows = 0U;
+    id->quality = PRBS_ISID_QUALITY_PENDING;
+    id->review_flags = 0U;
+    id->j_live = 0.0f;
+    id->b_live = 0.0f;
+    id->coulomb_live = 0.0f;
+    id->bias_live = 0.0f;
+    id->vaf_live = 0.0f;
 
     /* Stage 1: configure PRBS excitation budget and load clock 0 for window 0 */
     (void)prbs_excitation_init(&id->stage1_prbs, &pcfg, id->cur_known_nm);
@@ -182,12 +254,13 @@ static void run_finish(PrbsIsid *id)
                                : id->stage3_param.count);
 
     /* Cross-validate Stage 3 parametric model against Stage 2 non-parametric FRF */
-    if (solved3 && res3.j_kg_m2 > 0.0f && res3.b_nm_s_rad >= 0.0f) {
-        id->frf_match_err_pct = nonparam_id_compare_parametric_frf(
-            &id->stage2_nonparam, res3.j_kg_m2, res3.b_nm_s_rad, 0.5f);
-    } else {
-        id->frf_match_err_pct = -1.0f;
-    }
+    id->frf_match_err_pct = nonparam_id_compare_parametric_frf_detail(
+        &id->stage2_nonparam, solved3 ? res3.j_kg_m2 : 0.0f, res3.b_nm_s_rad,
+        0.5f, &id->frf_comparison);
+    id->review_flags = prbs_isid_review_flags(
+        &id->config, id->frf_match_err_pct, id->frf_comparison.count,
+        id->stage2_nonparam.gyro_check_available ? id->gyro_scale : NAN,
+        id->stage2_nonparam.gyro_check_available ? id->gyro_corr : NAN);
 
     coherence_ok = (id->config.coherence_min <= 0.0f) ||
                    (id->stage2_nonparam.ready != 0U &&
@@ -220,16 +293,19 @@ static void run_finish(PrbsIsid *id)
         id->fail_reason = (uint8_t)PRBS_ISID_FAIL_NONE;
     }
 
+    if (id->run_count != UINT16_MAX) {
+        id->run_count++;
+    }
     if (ok) {
         id->j_kg_m2 = res3.j_kg_m2;
         id->b_nm_s_rad = res3.b_nm_s_rad;
         id->bias_nm = res3.bias_nm;
         id->valid = 1U;
+        id->published_run = id->run_count;
+        id->quality = id->review_flags ? PRBS_ISID_QUALITY_REVIEW : PRBS_ISID_QUALITY_OK;
     } else {
         id->valid = 0U;
-    }
-    if (id->run_count != UINT16_MAX) {
-        id->run_count++;
+        id->quality = PRBS_ISID_QUALITY_REJECTED;
     }
     run_stop(id);
 }
@@ -251,8 +327,7 @@ static void gate_step(PrbsIsid *id, float velocity)
     if (id->enable == 0U) {
         id->arm_hold = 0U;
         if (id->state == (uint8_t)PRBS_ISID_STATE_RUN) {
-            run_stop(id);
-            id->valid = 0U;
+            prbs_isid_abort(id);
         }
         if (id->config.mode == (uint8_t)PRBS_ISID_MODE_YAW &&
             id->state == (uint8_t)PRBS_ISID_STATE_WAIT) {
@@ -283,8 +358,7 @@ static void gate_step(PrbsIsid *id, float velocity)
         if (angle_outside_abort_band(id, id->cur_angle_deg) ||
             !isfinite(velocity) ||
             fabsf(velocity) > id->config.abort_rate_max_rad_s) {
-            run_stop(id);
-            id->valid = 0U;
+            prbs_isid_abort(id);
         }
     } else {
         if (id->config.mode == (uint8_t)PRBS_ISID_MODE_PITCH) {
@@ -335,6 +409,7 @@ PrbsIsidConfig prbs_isid_default_pitch_config(void)
     cfg.min_fit_windows = 100U;
     cfg.vaf_min_percent = 80.0f;
     cfg.sign_eps_rad_s = 0.02f;
+    review_defaults(&cfg);
     return cfg;
 }
 
@@ -352,16 +427,23 @@ int prbs_isid_init(PrbsIsid *id, const PrbsIsidConfig *config)
     if (id == NULL) {
         return 0;
     }
-    if (!config_valid(config)) {
+    if (config == NULL) {
         memset(id, 0, sizeof(*id));
         return 0;
     }
     copy = *config;
+    review_defaults(&copy);
     memset(id, 0, sizeof(*id));
+    if (!config_valid(&copy)) {
+        return 0;
+    }
     id->config = copy;
     id->enable = 1U;
     id->state = (uint8_t)PRBS_ISID_STATE_IDLE;
     id->frf_match_err_pct = -1.0f;
+    for (uint32_t m = 0U; m < NONPARAM_NUM_FREQS; ++m) {
+        id->frf_comparison.error_pct[m] = -1.0f;
+    }
     pcfg = make_prbs_config(&copy);
     (void)prbs_excitation_init(&id->stage1_prbs, &pcfg, 0.0f);
     (void)nonparam_id_init(&id->stage2_nonparam, copy.window_s,
@@ -382,21 +464,18 @@ float prbs_isid_apply(PrbsIsid *id, float torque_nm, float angle_deg,
     id->cur_known_nm = known_torque_nm;
 
     if (id->enable == 0U && id->state == (uint8_t)PRBS_ISID_STATE_RUN) {
-        run_stop(id);
-        id->valid = 0U;
+        prbs_isid_abort(id);
     }
     if (id->state == (uint8_t)PRBS_ISID_STATE_RUN &&
         angle_outside_abort_band(id, angle_deg)) {
-        run_stop(id);
-        id->valid = 0U;
+        prbs_isid_abort(id);
     }
     if (id->state != (uint8_t)PRBS_ISID_STATE_RUN) {
         id->prbs_nm = 0.0f;
         return torque_nm;
     }
     if (!isfinite(torque_nm)) {
-        run_stop(id);
-        id->valid = 0U;
+        prbs_isid_abort(id);
         return 0.0f;
     }
     return clampf_range(torque_nm + id->prbs_nm,
@@ -434,6 +513,7 @@ void prbs_isid_update(PrbsIsid *id, float torque_nm, float gyro_rad_s,
     id->sum_velocity_dt += 0.5f * (gyro_rad_s + id->last_velocity) * dt_s;
     id->sum_sign_dt += 0.5f * (sign_now + id->last_sign) * dt_s;
     id->sum_torque_dt += 0.5f * (torque_nm + id->last_torque) * dt_s;
+    id->window_saturated |= near_torque_limit(id, torque_nm);
     id->sum_enc_rad += enc_rad - id->last_enc_rad;
     id->window_time += dt_s;
 
@@ -468,8 +548,6 @@ void prbs_isid_update(PrbsIsid *id, float torque_nm, float gyro_rad_s,
     }
 
     if (id->state == (uint8_t)PRBS_ISID_STATE_RUN) {
-        const float sat_thresh = 0.98f * id->config.torque_limit_nm;
-        const int saturated = (torque_nm >= sat_thresh) || (torque_nm <= -sat_thresh);
         const float active_prbs_nm = id->prbs_nm;
         const float omega_avg_rad_s = id->sum_velocity_dt / id->window_time;
 
@@ -483,7 +561,7 @@ void prbs_isid_update(PrbsIsid *id, float torque_nm, float gyro_rad_s,
                                 id->sum_velocity_dt);
 
         /* Stage 3: push unsaturated windows into ISID normal equations */
-        if (saturated) {
+        if (id->window_saturated != 0U) {
             if (id->sat_windows != UINT16_MAX) {
                 id->sat_windows++;
             }
@@ -526,6 +604,15 @@ int prbs_isid_active(const PrbsIsid *id)
     return (id->state == (uint8_t)PRBS_ISID_STATE_RUN) ? 1 : 0;
 }
 
+int prbs_isid_model_ready(const PrbsIsid *id)
+{
+    return id != NULL && id->initialized == 1U &&
+           id->state == (uint8_t)PRBS_ISID_STATE_WAIT &&
+           id->valid == 1U && id->quality == PRBS_ISID_QUALITY_OK &&
+           id->review_flags == 0U && id->run_count != 0U &&
+           id->published_run == id->run_count;
+}
+
 void prbs_isid_abort(PrbsIsid *id)
 {
     if (id == NULL || id->initialized != 1U) {
@@ -534,6 +621,7 @@ void prbs_isid_abort(PrbsIsid *id)
     if (id->state == (uint8_t)PRBS_ISID_STATE_RUN) {
         run_stop(id);
         id->valid = 0U;
+        id->quality = PRBS_ISID_QUALITY_ABORTED;
     }
 }
 
@@ -544,8 +632,7 @@ void prbs_isid_set_enable(PrbsIsid *id, uint8_t enable)
     }
     id->enable = (enable != 0U) ? 1U : 0U;
     if (id->enable == 0U && id->state == (uint8_t)PRBS_ISID_STATE_RUN) {
-        run_stop(id);
-        id->valid = 0U;
+        prbs_isid_abort(id);
     }
     if (id->enable == 0U &&
         id->config.mode == (uint8_t)PRBS_ISID_MODE_YAW &&

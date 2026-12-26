@@ -49,7 +49,8 @@ int prbs_excitation_config_valid(const PrbsExcitationConfig *cfg)
         cfg->amp_max_nm > cfg->torque_limit_nm) {
         return 0;
     }
-    if ((uint32_t)cfg->half_clocks * 2U * (uint32_t)cfg->cycles > 65535U) {
+    /* Two uint16_t factors fit in uint32_t. Doubling first can overflow. */
+    if ((uint32_t)cfg->half_clocks * cfg->cycles > UINT16_MAX / 2U) {
         return 0;
     }
     return 1;

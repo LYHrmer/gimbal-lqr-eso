@@ -257,6 +257,9 @@ void nonparam_id_finalize(NonparamId *np)
     }
     den_gyro = sqrt(np->fit_enc2 * np->fit_gyro2);
     np->gyro_corr = (den_gyro > 1e-18) ? (float)(np->fit_enc_gyro / den_gyro) : 0.0f;
+    np->gyro_check_available = (np->fit_enc2 > 1e-18 && den_gyro > 1e-18 &&
+                                isfinite(den_gyro) && isfinite(np->gyro_scale) &&
+                                isfinite(np->gyro_corr)) ? 1U : 0U;
 
     /* 2) Normalized impulse response h_{r->omega}[l] */
     for (lag = 0U; lag < NONPARAM_MAX_LAG; ++lag) {
@@ -349,10 +352,25 @@ float nonparam_id_compare_parametric_frf(const NonparamId *np,
                                          float j_kg_m2, float b_nm_s_rad,
                                          float min_coherence)
 {
+    return nonparam_id_compare_parametric_frf_detail(np, j_kg_m2, b_nm_s_rad,
+                                                     min_coherence, NULL);
+}
+
+float nonparam_id_compare_parametric_frf_detail(const NonparamId *np,
+                                                float j_kg_m2, float b_nm_s_rad,
+                                                float min_coherence,
+                                                NonparamFrfComparison *detail)
+{
     uint32_t m;
     double err_sum = 0.0;
     uint32_t used = 0U;
 
+    if (detail != NULL) {
+        detail->count = 0U;
+        for (m = 0U; m < NONPARAM_NUM_FREQS; ++m) {
+            detail->error_pct[m] = -1.0f;
+        }
+    }
     if (np == NULL || np->ready != 1U ||
         !isfinite(j_kg_m2) || j_kg_m2 <= 0.0f ||
         !isfinite(b_nm_s_rad) || b_nm_s_rad < 0.0f ||
@@ -368,7 +386,10 @@ float nonparam_id_compare_parametric_frf(const NonparamId *np,
         double diff_re;
         double diff_im;
         double rel_err;
-        if (np->coherence[m] < min_coherence || np->frf_mag[m] <= 1e-6f) {
+        if (!isfinite(np->coherence[m]) || np->coherence[m] < min_coherence ||
+            !isfinite(np->frf_mag[m]) || np->frf_mag[m] <= 1e-6f ||
+            !isfinite(np->frf_re[m]) || !isfinite(np->frf_im[m]) ||
+            !isfinite(np->freq_hz[m]) || np->freq_hz[m] <= 0.0f) {
             continue;
         }
         w = 2.0 * NP_PI * (double)np->freq_hz[m];
@@ -382,6 +403,10 @@ float nonparam_id_compare_parametric_frf(const NonparamId *np,
         diff_re = param_re - (double)np->frf_re[m];
         diff_im = param_im - (double)np->frf_im[m];
         rel_err = sqrt(diff_re * diff_re + diff_im * diff_im) / (double)np->frf_mag[m];
+        if (detail != NULL) {
+            detail->error_pct[m] = (float)(100.0 * rel_err);
+            detail->count++;
+        }
         err_sum += rel_err;
         used++;
     }

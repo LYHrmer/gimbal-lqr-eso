@@ -34,26 +34,17 @@ def _peak(hz, magnitude, evaluate):
     return float(-opt.fun), float(opt.x)
 
 
-class YawLoop:
-    """Break only the plant input. The ESO retains the *controller's* command."""
+class ReturnRatio:
+    """Scalar injection at a discrete command interface with u = c @ state."""
 
-    def __init__(self, config, dt, lag, delay, inertia_multiplier=1.):
-        if (type(delay) is not int or delay < 0 or
-                not all(math.isfinite(x) and x > 0 for x in (dt, lag, inertia_multiplier))):
-            raise ValueError("Expected positive dt/lag/inertia and a nonnegative integer delay")
+    def __init__(self, dt, closed, command, injection):
         self.dt = dt
-        self.physical = physical_zoh(config.inertia_kg_m2 * inertia_multiplier,
-                                     config.damping_nm_s_rad, lag, dt)
-        self.closed, self.inputs = analytic_map(config, dt, self.physical, delay)
-        self.rho = spectral_radius(self.closed)
-        self.command = self.closed[COMMAND]
-        self.injection = np.zeros(len(self.closed))
-        if delay:
-            self.injection[-1] = 1.
-        else:
-            self.injection[:3] = self.physical[1]
-        self.feedback = np.outer(self.injection, self.command)
-        self.opened = self.closed - self.feedback
+        self.closed = closed
+        self.rho = spectral_radius(closed)
+        self.command = command
+        self.injection = injection
+        self.feedback = np.outer(injection, command)
+        self.opened = closed - self.feedback
 
     def _z(self, hz):
         f = np.asarray(hz, dtype=float)
@@ -64,19 +55,6 @@ class YawLoop:
     def loop(self, hz):
         x = _resolvent(self.opened, self._z(hz), self.injection[:, None])
         return -(x[..., 0] @ self.command)
-
-    def channels(self, hz):
-        """Position tracking and command response to position/velocity noise.
-
-        A unit sinusoidal angle is supplied WITH its velocity and acceleration.
-        The command stored at k+1 is the output at k, hence the factor z.
-        """
-        z = self._z(hz)
-        response = _resolvent(self.closed, z, self.inputs)
-        jw = 2j * np.pi * np.asarray(hz)
-        position = response[..., 0, :]
-        tracking = position[..., 0] + jw * position[..., 1] + jw**2 * position[..., 2]
-        return tracking, z * response[..., COMMAND, 3], z * response[..., COMMAND, 4]
 
     def margins(self, points=6001):
         """Only assign stability margins to locally stable closed loops."""
@@ -116,6 +94,37 @@ class YawLoop:
         out["ms"], out["ms_hz"] = _peak(hz, abs(s), lambda f: 1/abs(1+self.loop(f)))
         out["mt"], out["mt_hz"] = _peak(hz, abs(1-s), lambda f: abs(1-1/(1+self.loop(f))))
         return out
+
+
+class YawLoop(ReturnRatio):
+    """Break only the plant input. The ESO retains the *controller's* command."""
+
+    def __init__(self, config, dt, lag, delay, inertia_multiplier=1.):
+        if (type(delay) is not int or delay < 0 or
+                not all(math.isfinite(x) and x > 0 for x in (dt, lag, inertia_multiplier))):
+            raise ValueError("Expected positive dt/lag/inertia and a nonnegative integer delay")
+        self.physical = physical_zoh(config.inertia_kg_m2 * inertia_multiplier,
+                                     config.damping_nm_s_rad, lag, dt)
+        closed, self.inputs = analytic_map(config, dt, self.physical, delay)
+        injection = np.zeros(len(closed))
+        if delay:
+            injection[-1] = 1.
+        else:
+            injection[:3] = self.physical[1]
+        super().__init__(dt, closed, closed[COMMAND], injection)
+
+    def channels(self, hz):
+        """Position tracking and command response to position/velocity noise.
+
+        A unit sinusoidal angle is supplied WITH its velocity and acceleration.
+        The command stored at k+1 is the output at k, hence the factor z.
+        """
+        z = self._z(hz)
+        response = _resolvent(self.closed, z, self.inputs)
+        jw = 2j * np.pi * np.asarray(hz)
+        position = response[..., 0, :]
+        tracking = position[..., 0] + jw * position[..., 1] + jw**2 * position[..., 2]
+        return tracking, z * response[..., COMMAND, 3], z * response[..., COMMAND, 4]
 
     def channel_metrics(self, points=2001):
         """First -3 dB crossing referenced to unit DC gain, not |T|."""
