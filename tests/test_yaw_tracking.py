@@ -27,18 +27,20 @@ class TrackingTest(TestCase):
     def test_published_nominal_comparison(self):
         with (study.ROOT / "results/yaw_tracking.csv").open() as source:
             nominal = {r["controller"]: r for r in csv.DictReader(source) if r["case"] == "nominal"}
-        core = Core()
-        for name, ctrl in {
-            "baseline": self.base,
-            "nominal_focus": study.candidate(self.base, 1600, 1.5, 70., 1.),
-            "both_loads": study.candidate(self.base, 2000, 2., 80., 1.),
-        }.items():
-            row = study.measure(core, self.profile, ctrl, study.TEST_SEEDS)
+        with patch.object(study, "select", side_effect=AssertionError("unexpected grid search")), \
+             patch.object(study.YawLoop, "margins", side_effect=AssertionError("unexpected scan")):
+            report = study.experiment()
+        self.assertEqual(set(report["tests"]), {"nominal"})
+        self.assertEqual(set(report["tests"]["nominal"]), set(nominal))
+        for name, row in report["tests"]["nominal"].items():
             expected = nominal[name]
+            self.assertTrue(row["local"]["stable"])
             self.assertAlmostEqual(row["tracking"]["position_rmse_deg"],
                                    float(expected["position_rmse_deg"]), delta=.0001)
             self.assertEqual(row["reversal"]["settling_ms"], float(expected["reversal_settling_ms"]))
-            self.assertAlmostEqual(row["local"]["pm_deg"], float(expected["pm_deg"]), places=3)
+            self.assertAlmostEqual(row["reversal"]["overshoot_pct"], float(expected["reversal_overshoot_pct"]), places=3)
+            loop = study.YawLoop(Config(**report["controllers"][name]), study.DT, .002, 1)
+            self.assertAlmostEqual(loop.margins()["pm_deg"], float(expected["pm_deg"]), places=3)
 
     def test_both_tasks_and_loads_contribute(self):
         def result(error, time):
@@ -61,7 +63,7 @@ class TrackingTest(TestCase):
         with patch.object(study, "select", return_value=(trials, winners)), \
              patch.object(study, "measure", return_value={}) as measure, \
              patch.object(study, "load_stress_timing", return_value=(3, 6.)):
-            report = study.experiment("fit.json")
+            report = study.experiment("fit.json", full=True)
         self.assertEqual(report["selected_indices"], winners)
         self.assertEqual(len(measure.call_args_list), 3*len(report["tests"]))
         for i, call in enumerate(measure.call_args_list):

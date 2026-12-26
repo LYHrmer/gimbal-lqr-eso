@@ -12,6 +12,8 @@
 
 [快速开始](#先在电脑上跑通) · [实机进展](#实机进展) · [仿真结果](#验证结果怎么读) · [文档导航](docs/README.md)
 
+**第一次复现**，按[快速开始的前三步](docs/quickstart.md)编译控制器，比较三组参数的跟踪误差和换向时间。准备调自己的云台时，再选[辨识与整定](#模型辨识与参数整定)或[进阶实验](#进阶实验选做)。
+
 ## 实机进展
 
 **下游 C++ 固件**　2026-10-07，整机使用者确认 GM6020 Pitch 已实际可用。下图来自不同工况的调试记录，不能据此比较控制精度。[整机核查记录](docs/porting_review_20261007.md)
@@ -86,12 +88,20 @@ git clone https://github.com/LYHrmer/gimbal-lqr-eso.git
 cd gimbal-lqr-eso
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
-ctest --test-dir build --output-on-failure
+(cd build && ctest --output-on-failure)
 ```
 
 预期 **7 个 CTest 全部通过**。这一步生成的是主机测试程序和库；STM32 目标编译需要对应的 ARM 工具链。
 
-Python 环境、两种电机的仿真和固定原版 C 对照命令见 [快速开始](docs/quickstart.md)。其中的命令将新结果写入 `build/`，便于与已发布结果比较。
+接下来用 Python 3.10 或更高版本运行标称仿真。
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python sim/tune_yaw_tracking.py --output build/yaw-tracking.json
+```
+
+默认运行原配置和两组已发布参数，检查闭环极点并测量实际 C 内核的响应。终端会打印新报告路径，重复运行自动编号。
 
 ## 模型辨识与参数整定
 
@@ -99,8 +109,9 @@ Python 环境、两种电机的仿真和固定原版 C 对照命令见 [快速�
 
 | 手头有什么 | 从这里开始 |
 | --- | --- |
-| 只有电脑 | [跑一次 DM4310 Yaw 联合整定](docs/yaw_tracking.md)，比较不同 LQR 权重和 ESO 参数下的跟踪、超调和力矩 |
-| 有 CSV 或 SYSI 记录 | [回放与交叉验证](docs/gimbal_log_review.md)，用一条记录拟合命令到回读的动态，换一条轨迹检验预测 |
+| 只有电脑 | [DM4310 Yaw 标称对照](docs/yaw_tracking.md)，比较跟踪、超调和力矩 |
+| 有 CSV 或 SYSI 记录 | [回放一条记录](docs/gimbal_log_review.md)，观察命令反向、电机回读和轴速度过零的时间 |
+| 已知惯量和阻尼 | [计算 LQR 增益](docs/simulation.md)，用自己的 `J/B/dt` 求反馈增益和闭环极点 |
 | 准备采集数据 | [选择激励幅值和频带](docs/system_identification.md#幅值与频带)，按下表选电机接口 |
 | 想从力矩日志推到反馈增益 | [三仓 Yaw 实验](docs/system_identification.md#yaw-轴合成闭环实验)，辨识惯量和阻尼，求解离散 LQR，再用 C 内核复现 801 拍轨迹 |
 
@@ -113,9 +124,18 @@ Python 环境、两种电机的仿真和固定原版 C 对照命令见 [快速�
 
 两条路径都按 **核准信号与标度 → Yaw/Pitch 分步辨识 → 独立验证 → 整定控制器** 进行。Rudder 模板专门对应已核对的两轴 GM6020 工程；其他宿主需重新映射取样点。模板的字段来源见 [实机数据留存](docs/test_data_recording.md)。
 
-### 两个实验模块
+### 进阶实验（选做）
 
-- [PRBS-ISID](experimental/prbs_isid/README.md) 用 C11 完成台架激励、频响分析和参数辨识。`prbs_isid_model_ready()` 汇总本轮的拟合、频响和传感器对照结果。
+| 想解决的问题 | 选做内容 |
+| --- | --- |
+| 换一条轨迹，时序模型还准吗？ | [多条日志交叉验证](docs/gimbal_log_review.md#用不同动作交叉验证)，比较纯延迟与一阶惯性 |
+| 怎样从头选 LQR 和 ESO 参数？ | [完整搜索](docs/yaw_tracking.md#重新选参选做)，加 `--full` 复算 72 组参数、频域裕度和多负载表现 |
+| 提高带宽后还有多少裕度？ | [频域分析](docs/gimbal_log_review.md#3-固定增益观察延迟的影响)，在 `tools/tune_lqr.py` 加 `--margins` |
+| 换向抖动和传动、时序有关吗？ | [延迟、弹性、齿隙与振动对照](docs/gimbal_log_review.md#4-用实际-c-控制器做合成压力测试) |
+
+也可以在台架上比较两种辨识方法。
+
+- [PRBS-ISID](experimental/prbs_isid/README.md) 用 C11 完成激励和辨识。主机程序默认显示拟合值与复核摘要，加 `--details` 查看各频点和传感器对照。
 - [在线 RLS](experimental/online_rls/README.md) 由 C 估计器递推候选参数，Python 负责数据窗口和激励判断。[数值验证与反例](results/online_rls/README.md) 记录了噪声、时序错位和标度错误造成的偏差。
 
 从动力学参数到前馈、LQR 和 ESO 的分工，见[辨识与整定总览](docs/system_identification.md)。

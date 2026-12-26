@@ -107,10 +107,12 @@ jobs:
           python sim/analyze_frequency_response.py --selection results/yaw_frequency/selection.json --output build/ci-frequency
           python sim/validate_yaw_candidates.py --selection results/yaw_frequency/selection.json --output build/ci-frequency/validation.json
           python tools/check_yaw_design.py --selection results/yaw_frequency/selection.json --reports build/ci-frequency
-      - name: Check DM4310 synthetic timing and mechanical stress cases
+      - name: Repeat the full DM4310 tuning, timing and mechanical stress experiments
         env:
           OPENBLAS_NUM_THREADS: 1
-        run: python sim/run_gimbal_stress.py --output build/ci-gimbal-stress.json
+        run: |
+          python sim/tune_yaw_tracking.py --full --output build/ci-yaw-tracking.json
+          python sim/run_gimbal_stress.py --output build/ci-gimbal-stress.json
       - name: Recompute synthetic benchmarks
         run: |
           python sim/run_benchmarks.py --output build/ci-results

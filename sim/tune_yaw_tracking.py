@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Choose DM4310 Yaw LQR and ESO settings for tracking and reversal, then test them."""
+"""Replay the published DM4310 Yaw controllers. Use --full to repeat the design search."""
 import argparse
 from dataclasses import replace
 from itertools import product
@@ -21,6 +21,7 @@ from sim.run_benchmarks import DT, IX, RAMP
 from sim.run_motor_profiles import WireCodec, make_scenario
 from sim.run_sensitivity import run_trial
 from tools.actuator_timing import load_stress_timing
+from tools.report_output import save_report
 from tools.tune_lqr import design_lqr
 
 PROFILE = ROOT / "profiles/dm4310_24v.json"
@@ -29,6 +30,11 @@ GRID = dict(q_position=[1200., 1600., 2000.], q_velocity=[1., 1.25, 1.5, 2.],
 DEV_SEEDS = (4310, 4311)
 TEST_SEEDS = (9371, 9372, 9373)
 DEVELOPMENT = dict(nominal={}, loaded=dict(hz=2.5, degrees=4., factor=1.15, amplitude=.02))
+# The quick comparison uses the published design inputs, never the test scores.
+PUBLISHED = {
+    "nominal_focus": dict(q_position=1600., q_velocity=1.5, eso_bandwidth_rad_s=70., eso_gain=1.),
+    "both_loads": dict(q_position=2000., q_velocity=2., eso_bandwidth_rad_s=80., eso_gain=1.),
+}
 METRICS = ("position_rmse_deg", "position_max_abs_error_deg", "command_rms_nm",
            "controller_hard_limit_fraction", "controller_slew_limit_fraction")
 
@@ -75,7 +81,7 @@ def tracking(core, profile, ctrl, scenario, seed):
 
 
 def measure(core, profile, ctrl, seeds, *, hz=2., degrees=5., factor=1.,
-            amplitude=.025, timing=None):
+            amplitude=.025, timing=None, scan=True):
     scenario = make_scenario(profile, hz, degrees)
     plant = scenario.plant
     if timing is not None:
@@ -84,11 +90,15 @@ def measure(core, profile, ctrl, seeds, *, hz=2., degrees=5., factor=1.,
     plant = replace(plant, inertia_kg_m2=plant.inertia_kg_m2 * factor)
     delay, lag = plant.command_delay_samples, plant.torque_lag_s
     cfg = Config(**ctrl)
-    m = YawLoop(cfg, DT, lag, delay, factor).margins(1201)
+    loop = YawLoop(cfg, DT, lag, delay, factor)
+    local = dict(stable=bool(loop.rho < 1.), spectral_radius=float(loop.rho))
+    if scan:
+        m = loop.margins(1201)
+        local.update({k: m[k] for k in ("pm_deg", "gm_up_db", "ms")})
     row = dict(frequency_hz=hz, amplitude_deg=degrees, inertia_factor=factor,
                reverse_step_rad=2*amplitude, delay_samples=delay, tau_ms=lag*1000,
-               local={k: m[k] for k in ("stable", "pm_deg", "gm_up_db", "ms")})
-    if not m["stable"]:
+               local=local)
+    if not local["stable"]:
         return row
     row["reversal"] = reversal(core, cfg, plant.inertia_kg_m2, delay, lag, amplitude)
     runs = [tracking(core, profile, ctrl, replace(scenario, plant=plant), s) for s in seeds]
@@ -139,44 +149,65 @@ def select(core, profile):
     return trials, winners
 
 
-def experiment(timing_path=None):
+def experiment(timing_path=None, *, full=False):
     profile = json.loads(PROFILE.read_text())
     if profile["dt_s"] != DT:
         raise ValueError("the native DM4310 trial uses 1 ms samples")
     core = Core()
-    trials, winners = select(core, profile)
-    # Freeze the choice before running new seeds, a new reference and the timing case.
-    choices = {"baseline": profile["controller"]}
-    choices.update({name: trials[i]["config"] for name, i in winners.items()})
-    timing = load_stress_timing(timing_path, DT, axis="yaw") if timing_path else (1, 8.)
+    report = dict(scope="DM4310 Yaw simulation at 1 kHz", r_torque=.2, test_seeds=TEST_SEEDS,
+                  mode="search" if full else "published")
+    cases = dict(nominal={})
+    if timing_path:
+        diagnostics = {}
+        timing = load_stress_timing(timing_path, DT, axis="yaw", diagnostics=diagnostics)
+        report.update(timing_source="readback_hypothesis", timing_diagnostics=diagnostics)
+    elif full:
+        timing = (1, 8.)
+        report["timing_source"] = "synthetic"
+    base = profile["controller"]
+    choices = {"baseline": base}
+    if full:
+        trials, winners = select(core, profile)
+        choices.update({name: trials[i]["config"] for name, i in winners.items()})
+        report.update(grid=GRID, development_seeds=DEV_SEEDS, trials=trials, selected_indices=winners)
+        cases.update(lighter=dict(hz=1.7, degrees=5.5, factor=.9, amplitude=.0275),
+                     heavier=dict(hz=2.8, degrees=3.5, factor=1.10, amplitude=.0225))
+    else:
+        choices.update({name: candidate(base, **params) for name, params in PUBLISHED.items()})
+        report.update(controllers=choices, published_parameters=PUBLISHED)
+    if full or timing_path:
+        cases["timing"] = dict(timing=timing)
+    # Evaluate the same native controllers on the same test seeds in both modes.
     tests = {}
-    cases = dict(nominal={}, lighter=dict(hz=1.7, degrees=5.5, factor=.9, amplitude=.0275),
-                 heavier=dict(hz=2.8, degrees=3.5, factor=1.10, amplitude=.0225),
-                 timing=dict(timing=timing))
     for name, params in cases.items():
-        tests[name] = {key: measure(core, profile, cfg, TEST_SEEDS, **params)
+        tests[name] = {key: measure(core, profile, cfg, TEST_SEEDS, scan=full, **params)
                        for key, cfg in choices.items()}
-    return dict(scope="DM4310 Yaw simulation at 1 kHz", grid=GRID, r_torque=.2,
-                development_seeds=DEV_SEEDS, test_seeds=TEST_SEEDS,
-                timing_source="readback_hypothesis" if timing_path else "synthetic",
-                trials=trials, selected_indices=winners, tests=tests)
+    return dict(report, tests=tests)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--timing-report", type=Path, help="extra timing case after selection")
+    p.add_argument("--full", action="store_true", help="search 72 settings and run all load and timing cases")
+    p.add_argument("--timing-report", type=Path, help="use the fitted timing as an extra test case")
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args()
-    if args.output.exists() or ROOT/"profiles" in args.output.resolve().parents:
-        p.error("choose a new report path outside profiles")
-    result = experiment(args.timing_report)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("x", encoding="utf-8") as out:
-        out.write(json.dumps(result, indent=2, allow_nan=False) + "\n")
-    for name, index in result["selected_indices"].items():
+    try:
+        result = experiment(args.timing_report, full=args.full)
+        output = save_report(args.output, result)
+    except (OSError, ValueError, ArithmeticError, RuntimeError) as exc:
+        p.error(str(exc))
+    print(output)
+    if warning := result.get("timing_diagnostics", {}).get("warning"):
+        print(warning, file=sys.stderr)
+    if not args.full:
+        print("Replaying published settings. Use --full to search again.")
+    for name, index in result.get("selected_indices", {}).items():
         print(name, result["trials"][index].get("parameters", "baseline"))
     for name, rows in result["tests"].items():
         for key, row in rows.items():
+            if not row["local"]["stable"]:
+                print(name, key, "locally unstable")
+                continue
             print(name, key, "RMSE (deg)", row.get("tracking", {}).get("position_rmse_deg"),
                   "settling (ms)", row.get("reversal", {}).get("settling_ms"))
 

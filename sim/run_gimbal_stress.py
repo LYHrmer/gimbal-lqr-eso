@@ -18,6 +18,7 @@ from sim.frequency_response import YawLoop
 from sim.run_benchmarks import reference_at
 from sim.verify_frequency_response import verify_injection
 from tools.actuator_timing import load_stress_timing
+from tools.report_output import save_report
 
 
 def transmitted(twist, relative_rate, stiffness, damping, half_gap):
@@ -94,7 +95,9 @@ def analyze(timing_path=None):
     dt = profile["dt_s"]
     actuator = profile["actuator_dynamic_assumptions"]
     nominal = (actuator["command_delay_samples"], 1000.*actuator["torque_lag_s"])
-    stress = load_stress_timing(timing_path, dt, axis="yaw") if timing_path else (1, 8.)
+    diagnostics = {}
+    stress = (load_stress_timing(timing_path, dt, axis="yaw", diagnostics=diagnostics)
+              if timing_path else (1, 8.))
     cases = {}
     for name, params in {
         "nominal": {}, "timing": {}, "flex": dict(mode_hz=45.),
@@ -117,6 +120,7 @@ def analyze(timing_path=None):
              (c["local"]["stable"] and c["injection"]["passed"])) for c in cases.values())
     return dict(scope="Synthetic native C DM4310 Yaw. No hardware claims. Load-side feedback.",
                 stress_source="readback_hypothesis" if timing_path else "synthetic",
+                timing_diagnostics=diagnostics,
                 reference="2 Hz, 5 deg amplitude, score [2,4) s", dt_s=dt,
                 integrity_passed=ok, cases=cases)
 
@@ -126,15 +130,14 @@ def main():
     p.add_argument("--timing-report", type=Path)
     p.add_argument("--output", required=True, type=Path)
     args = p.parse_args()
-    if args.output.exists() or ROOT/"profiles" in args.output.resolve().parents:
-        p.error("choose a new report path outside profiles")
     try:
         result = analyze(args.timing_report)
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        with args.output.open("x", encoding="utf-8") as out:
-            out.write(json.dumps(result, indent=2, allow_nan=False)+"\n")
+        output = save_report(args.output, result)
     except (ValueError, ArithmeticError, OSError, RuntimeError) as exc:
         p.error(str(exc))
+    print(output)
+    if warning := result["timing_diagnostics"].get("warning"):
+        print(warning, file=sys.stderr)
     for name, row in result["cases"].items():
         print(name, "RMSE (deg)", row.get("rmse_deg", row.get("failure")))
     if not result["integrity_passed"]:

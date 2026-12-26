@@ -11,10 +11,12 @@
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target yaw_controller -j 2
-OPENBLAS_NUM_THREADS=1 python3 sim/tune_yaw_tracking.py --output build/yaw-tracking.json
+.venv/bin/python sim/tune_yaw_tracking.py --output build/yaw-tracking.json
 ```
 
-[整定脚本](../sim/tune_yaw_tracking.py)调用原生 C 控制器。三组参数共用 [DM4310 仿真配置](../profiles/dm4310_24v.json)，控制周期 1 ms，力矩上限 3 N·m，变化率上限 100 N·m/s。脚本把结果写到新报告，保留原配置。
+[整定脚本](../sim/tune_yaw_tracking.py)按已发布的权重重算反馈增益，检查局部闭环极点，再调用原生 C 控制器测量跟踪和换向。三组参数共用 [DM4310 仿真配置](../profiles/dm4310_24v.json)，控制周期 1 ms，力矩上限 3 N·m，变化率上限 100 N·m/s。
+
+默认报告的 `mode` 为 `published`，在 `controllers` 看参数，在 `tests.nominal` 看仿真指标。重复运行会保留上次结果并打印本轮路径。原来读取 `trials` 或 `selected_indices` 的脚本，请在命令中加 `--full`。
 
 ## 先看同一台云台的两个动作
 
@@ -25,7 +27,7 @@ OPENBLAS_NUM_THREADS=1 python3 sim/tune_yaw_tracking.py --output build/yaw-track
 | 换向超调 | 9.08% | **1.95%** | 8.78% |
 | 连续跟踪命令力矩 RMS | 0.5024 N·m | 0.5030 N·m | 0.5030 N·m |
 | 连续跟踪触发变化率限制的比例 | 4.51% | 6.50% | 8.88% |
-| 局部相位裕度 | 45.03° | 47.27° | 45.58° |
+| 局部相位裕度（选做） | 45.03° | 47.27° | 45.58° |
 
 三组的平均力矩用量很接近。差别在于力矩变化得多快。两种负载等权的候选更频繁地用到变化率上限，换向时超调也更明显。
 
@@ -33,7 +35,13 @@ OPENBLAS_NUM_THREADS=1 python3 sim/tune_yaw_tracking.py --output build/yaw-track
 
 **换向**单独测。先保持 +25 mrad，再切换到 −25 mrad，观察 400 ms。误差进入并保持在阶跃幅度的 2% 以内，且末尾至少连续 20 拍达标，记录首次持续进入的时刻。这里用理想状态反馈和刚体模型，保留执行器动态、ESO 与 C 内核的限幅逻辑。
 
-## 两种选择怎样得到
+## 重新选参（选做）
+
+想从头复现参数选择时加 `--full`。这条命令会跑频域分析、两种开发负载、两种新负载和长延迟对照，报告的 `mode` 为 `search`。
+
+```bash
+OPENBLAS_NUM_THREADS=1 .venv/bin/python sim/tune_yaw_tracking.py --full --output build/yaw-full.json
+```
 
 固定前馈模型和 `R = 0.2`，遍历 72 组位置权重、速度权重、ESO 带宽和补偿比例。每组先解离散 LQR，再测含 ESO 的闭环。标称线性模型采用相位裕度 ≥ 45°、向上增益裕度 ≥ 6 dB 和灵敏度峰值 ≤ 2 的筛选条件。
 
@@ -47,7 +55,7 @@ OPENBLAS_NUM_THREADS=1 python3 sim/tune_yaw_tracking.py --output build/yaw-track
 
 在报告中，用 `selected_indices` 的下标查 `trials`，就能找到对应的增益、两次开发用噪声试验和评分。选好参数再跑 `tests`。如果要改成自己的任务，先按常用动作改 `DEVELOPMENT`，另留几段新动作做对照。
 
-## 换负载和轨迹再测
+### 换负载和轨迹再测
 
 每格依次列出跟踪 RMSE 和换向恢复时间。两组新动作都用相同的三个测试种子，换向单独复算。
 
@@ -58,14 +66,14 @@ OPENBLAS_NUM_THREADS=1 python3 sim/tune_yaw_tracking.py --output build/yaw-track
 
 在较轻负载下，标称优先的主要收益是跟踪精度，换向只快了 2 ms。若常用动作接近开发时的 1.15 倍惯量工况，也要看那一行的表现。标称优先在那里需要 135 ms，原配置和两种负载等权都只需要 80 ms。
 
-## 延迟增大时会发生什么
+### 延迟增大时会发生什么
 
 把一阶时间常数从 2 ms 加到 8 ms，命令队列保持 1 拍。三个配置仍能跟随正弦，但换向后在 400 ms 内都没能持续进入误差带。这组结果只用来说明时序对性能的影响，单列在 `tests.timing`。
 
-有[命令到电机回读的拟合报告](gimbal_log_review.md)时，可用自己的时序假设替换这项试验。
+有[命令到电机回读的拟合报告](gimbal_log_review.md)时，单独加 `--timing-report` 即可在标称对照之外多测一个时序工况。和 `--full` 一起使用时，拟合值会替换 8 ms 假设，不参与选参。
 
 ```bash
-OPENBLAS_NUM_THREADS=1 python3 sim/tune_yaw_tracking.py \
+.venv/bin/python sim/tune_yaw_tracking.py \
   --timing-report build/yaw-fit/report.json --output build/yaw-tracking-log.json
 ```
 

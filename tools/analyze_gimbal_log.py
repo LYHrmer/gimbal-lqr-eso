@@ -13,6 +13,7 @@ if __package__ in (None, ""):
 
 from tools.gimbal_fit import fit_actuator, fit_pitch
 from tools.gimbal_log import export_replay, load_log
+from tools.report_output import new_directory
 
 
 def rms(samples):
@@ -83,7 +84,7 @@ def main():
     p.add_argument("--torque-shift-samples", type=int, default=0,
                    help="Pitch regression only. Positive selects earlier readback")
     p.add_argument("--replay", action="store_true", help="save local CSV and interactive HTML per log")
-    p.add_argument("--output", type=Path, required=True, help="new directory for local results")
+    p.add_argument("--output", type=Path, required=True, help="result directory, numbered on repeat runs")
     args = p.parse_args()
     second = args.validation or args.compare
     if not second and any(x is not None for x in (
@@ -91,8 +92,6 @@ def main():
         p.error("second capture metadata requires --compare or --validation")
     if args.torque_shift_samples and args.axis != "pitch":
         p.error("torque shift applies only to Pitch")
-    if (ROOT / "profiles") in args.output.resolve().parents or args.output.exists():
-        p.error("choose a new directory outside profiles")
     try:
         a = load_log(args.input, args.axis, header=args.header,
                      start_angle_rad=args.start_angle_rad, torque_limit_nm=args.torque_limit_nm)
@@ -116,15 +115,15 @@ def main():
                 # A fully clipped capture can still diagnose saturation and readback timing.
                 report["pitch"] = dict(recommendation=None, models={}, warnings=[str(exc)])
         payload = json.dumps(report, indent=2, allow_nan=False)
-        args.output.mkdir(mode=0o700, parents=True)
+        output = new_directory(args.output)
         if args.replay:
-            write_replay(args.output, "input", a, args.input.name)
+            write_replay(output, "input", a, args.input.name)
             if second:
-                write_replay(args.output, "validation" if args.validation else "candidate", b, second.name)
-        (args.output / "report.json").write_text(payload+"\n", encoding="utf-8")
+                write_replay(output, "validation" if args.validation else "candidate", b, second.name)
+        (output / "report.json").write_text(payload+"\n", encoding="utf-8")
     except (ArithmeticError, OSError, ValueError, np.linalg.LinAlgError) as exc:
         p.error(str(exc))
-    print(args.output / "report.json")
+    print(output / "report.json")
     print(json.dumps({key: value for key, value in report.items() if key != "pitch"}, indent=2))
     if "pitch" in report:
         print("Pitch candidate:", report["pitch"]["recommendation"])

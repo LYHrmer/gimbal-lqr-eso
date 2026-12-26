@@ -6,6 +6,7 @@ Neither feedback estimate establishes actual shaft torque.
 """
 import csv
 from dataclasses import dataclass, field
+from decimal import Decimal
 import hashlib
 import io
 import math
@@ -74,21 +75,37 @@ def _binary(raw, meta):
 def _csv(raw):
     try:
         reader = csv.reader(io.StringIO(raw.decode("utf-8-sig")), strict=True)
-        keys = next(reader, [])
-        if keys not in (SHORT, SYSI):
-            raise ValueError("unknown gimbal CSV columns or field order")
-        rows = np.asarray(list(reader), dtype=float)
+        keys = [key.strip() for key in next(reader, [])]
+        if len(set(keys)) != len(keys):
+            raise ValueError("duplicate gimbal CSV column")
+        matches = [names for names in (SHORT, SYSI) if set(names).issubset(keys)]
+        if not matches:
+            raise ValueError("missing required axis or SYSI CSV columns")
+        if len(matches) > 1:
+            raise ValueError("ambiguous gimbal CSV includes both axis and SYSI layouts")
+        names = matches[0]
+        order = [keys.index(key) for key in names]
+        rows = []
+        for row in reader:
+            if len(row) != len(keys):
+                raise ValueError(f"wrong column count on CSV line {reader.line_num}")
+            rows.append([row[i] for i in order])
     except csv.Error as exc:
         raise ValueError("malformed gimbal CSV") from exc
-    if rows.ndim != 2 or rows.shape[1] != len(keys) or not np.isfinite(rows).all():
+    values = np.asarray(rows, dtype=float)
+    if len(rows) < 2 or not np.isfinite(values).all():
         raise ValueError("expected complete finite gimbal CSV records")
-    return dict(zip(keys, rows.T))
+    fields = dict(zip(names, values.T))
+    # Subtract the source clock in decimal so epoch timestamps retain sub-microsecond errors.
+    pos = names.index("t_s")
+    start = Decimal(rows[0][pos])
+    if start:
+        fields["t_s"] = np.array([float(Decimal(row[pos]) - start) for row in rows])
+    return fields, float(start)
 
 
 def _sysi_fields(d, axis, meta, start, limit):
-    # CSV is a decimal rendering of the packed integers, with dt[0] reset.
-    if d["dt_s"][0] != 0:
-        raise ValueError("expected zero first SYSI interval")
+    # CSV is a decimal rendering of the packed integers, including any initial counter.
     for key, scale, low, high in (
             ("dt_s", 1e6, 0, 65535), ("fb_encoder_raw", 1, 0, 65535),
             ("mos_temp_c", 1, 0, 255), ("rotor_temp_c", 1, 0, 255),
@@ -99,14 +116,15 @@ def _sysi_fields(d, axis, meta, start, limit):
         if (not np.allclose(x, np.rint(x), rtol=0, atol=1e-7)
                 or np.rint(x.min()) < low or np.rint(x.max()) > high):
             raise ValueError(f"{key} is incompatible with the SYSI fixed-point layout")
-    time = np.cumsum(np.rint(d["dt_s"]*1e6))/1e6
+    # The first counter has no preceding observation. Check its encoding but exclude it.
+    us = np.rint(d["dt_s"][1:]*1e6)
+    time = np.r_[0., np.cumsum(us)] / 1e6
     if not np.allclose(d["t_s"], time, atol=1e-9, rtol=0):
         raise ValueError("SYSI timestamps disagree with accumulated intervals")
     if meta is not None:
         if start is not None or limit is not None:
             raise ValueError("use either a SYSI header or explicit capture metadata")
         start, limit = meta["start"], meta["cap"]
-        us = np.rint(d["dt_s"][1:]*1e6)
         if (len(d["idx"]) != meta["count"] or d["fb_new"].sum() != meta["rx"]
                 or (us.min(), us.max()) != meta["dt_range"]):
             raise ValueError("SYSI sample, receive or timing statistics disagree with header")
@@ -196,15 +214,17 @@ def load_log(path, axis, *, header=None, start_angle_rad=None, torque_limit_nm=N
         if not meta:
             raise ValueError("a SYSI buffer requires a header")
         d = _binary(raw, meta)
-        layout = "sysi_v1_bin"
+        layout, start_s = "sysi_v1_bin", 0.
     else:
-        d = _csv(raw)
+        d, start_s = _csv(raw)
         layout = "sysi_v1_csv" if "stage" in d else "axis_csv"
     t = d["t_s"]
     dt = np.diff(t)
-    if len(t) < 2 or not np.array_equal(d["idx"], np.arange(len(t))):
-        raise ValueError("expected contiguous row indices starting at zero")
-    if (t[0] != 0 or not 0 <= d["dt_s"][0] <= .002 or dt.min() < .0005 or dt.max() > .002
+    idx = d["idx"]
+    if idx[0] != int(idx[0]) or not np.all(np.diff(idx) == 1):
+        raise ValueError("expected contiguous integer row indices")
+    if (("stage" not in d and not 0 <= d["dt_s"][0] <= .002)
+            or dt.min() < .0005 - 1e-12 or dt.max() > .002 + 1e-12
             or not np.allclose(dt, d["dt_s"][1:], atol=1e-6, rtol=0)):
         raise ValueError("timestamps inconsistent with dt_s or the 1 kHz capture")
     if "stage" in d:
@@ -220,6 +240,7 @@ def load_log(path, axis, *, header=None, start_angle_rad=None, torque_limit_nm=N
                         axis, unit, quality=dict(start_angle_rad=float(d["theta"][0]),
                             torque_limit_nm=cap if unit == "Nm" else None, command_limit=cap,
                             motor_sign=1, gyro_sign=1, clipping_basis="raw vs clamped command"))
+    log.quality.update(source_start_idx=int(idx[0]), source_start_s=start_s)
     _quality(log, raw, hdr, layout)
     return log
 

@@ -8,7 +8,7 @@
  * against a generic synthetic single-axis gimbal plant.
  *
  * Usage:
- *   host_id_check [pitch|yaw] [g_scale] [g_offset_deg] [C_true] [B_true] [J_true]
+ *   host_id_check [pitch|yaw] [g_scale] [g_offset_deg] [C_true] [B_true] [J_true] [--details]
  */
 #include "prbs_isid.h"
 
@@ -30,15 +30,16 @@ static float synthetic_pitch_gravity_nm(float deg)
 }
 
 static void print_three_stage_report(const PrbsIsid *id, float j_true,
-                                     float b_true, float c_true)
+                                     float b_true, float c_true, int details)
 {
-    uint32_t m;
-    const float j_err_pct = 100.0f * (id->j_live - j_true) / j_true;
-    const float b_err_pct = 100.0f * (id->b_live - b_true) / b_true;
-
-    printf("\n=== Run %u (valid=%u, fail=%u, sat=%u%%, fit_n=%u/%u) ===\n",
+    printf("\n=== Run %u (valid=%u, fail=%u, sat=%u%%, fit_n=%u/%u) ===",
            (unsigned)id->run_count, (unsigned)id->valid, (unsigned)id->fail_reason,
            (unsigned)id->sat_pct, (unsigned)id->fit_n, (unsigned)id->all_windows);
+    if (!details && id->valid) {
+        printf(" J=%.6f B=%.6f bias=%+.4f VAF3=%.2f%%", (double)id->j_kg_m2,
+               (double)id->b_nm_s_rad, (double)id->bias_nm, (double)id->vaf_percent);
+    }
+    putchar('\n');
     printf("[Cross-check] %s | published_run=%u | flags=0x%02X",
            id->quality == PRBS_ISID_QUALITY_OK ? "OK" :
            id->quality == PRBS_ISID_QUALITY_REVIEW ? "REVIEW" : "REJECTED",
@@ -50,7 +51,13 @@ static void print_three_stage_report(const PrbsIsid *id, float j_true,
     if (id->review_flags & PRBS_ISID_REVIEW_GYRO_UNAVAILABLE) printf(" GYRO_UNAVAILABLE");
     if (id->review_flags & PRBS_ISID_REVIEW_INVALID_CONFIG) printf(" INVALID_CONFIG");
     printf(" | model_ready=%d\n", prbs_isid_model_ready(id));
+    if (!details) {
+        return;
+    }
 
+    uint32_t m;
+    const float j_err_pct = 100.0f * (id->j_live - j_true) / j_true;
+    const float b_err_pct = 100.0f * (id->b_live - b_true) / b_true;
     printf("[Stage 1: PRBS Excitation]\n");
     printf("  amp=%.4f N.m | mean=%+.5f N.m | rms=%.4f N.m | clocks=%u (%ux%u, %.0f ms/clk)\n",
            (double)id->prbs_amp_nm, (double)id->prbs_mean_nm,
@@ -122,7 +129,11 @@ int main(int argc, char **argv)
     uint16_t prev_runs = 0U;
     uint8_t yaw_rearm_ticks = 0U;
     uint32_t k;
+    const int details = argc > 1 && strcmp(argv[argc - 1], "--details") == 0;
 
+    if (details) {
+        --argc;
+    }
     if (argc > 1 && strcmp(argv[1], "yaw") == 0) {
         yaw_mode = 1;
         j_true = 0.038f;
@@ -172,7 +183,7 @@ int main(int argc, char **argv)
 
         if (id.run_count != prev_runs) {
             prev_runs = id.run_count;
-            print_three_stage_report(&id, j_true, b_true, c_true);
+            print_three_stage_report(&id, j_true, b_true, c_true, details);
             if (id.run_count == 2U) {
                 break; /* Do not start another attempt before printing the result. */
             }

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Train on each capture and score both frozen timing models on every other capture."""
 import argparse
-import json
 from pathlib import Path
 import sys
 
@@ -11,6 +10,7 @@ if __package__ in (None, ""):
 
 from tools.gimbal_fit import cross_validate_timing
 from tools.gimbal_log import load_log
+from tools.report_output import save_report
 
 
 def main():
@@ -21,13 +21,11 @@ def main():
     p.add_argument("--header", nargs="+", type=Path, help="one SYSI header per input, in order")
     p.add_argument("--start-angle-rad", nargs="+", type=float, help="one SYSI origin per CSV")
     p.add_argument("--torque-limit-nm", nargs="+", type=float, help="one shared limit or one per SYSI CSV")
-    p.add_argument("--output", required=True, type=Path, help="new JSON report path")
+    p.add_argument("--output", required=True, type=Path, help="JSON report, numbered on repeat runs")
     args = p.parse_args()
     n = len(args.input)
     if n < 2:
         p.error("supply at least two logs")
-    if (ROOT / "profiles") in args.output.resolve().parents or args.output.exists():
-        p.error("choose a new file outside profiles")
 
     def metadata(values, option, shared=False):
         if values is None:
@@ -45,14 +43,11 @@ def main():
         logs = [load_log(path, args.axis, header=headers[i], start_angle_rad=origins[i],
                          torque_limit_nm=limits[i]) for i, path in enumerate(args.input)]
         report = cross_validate_timing(logs)
-        payload = json.dumps(report, indent=2, allow_nan=False)
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        with args.output.open("x", encoding="utf-8") as file:
-            file.write(payload + "\n")
+        output = save_report(args.output, report)
     except (ArithmeticError, OSError, ValueError) as exc:
         p.error(str(exc))
 
-    print(args.output)
+    print(output)
     print(f"Validation RMSE ({report['unit']}) by zero-based input index")
     print("train  test   pure_d   pure_rmse   lag_q   tau_ms   lag_rmse")
     for fold in report["folds"]:

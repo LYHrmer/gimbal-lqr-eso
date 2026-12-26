@@ -1,5 +1,6 @@
 """Synthetic fixtures for gimbal acquisition and replay, without hardware."""
 import csv
+from decimal import Decimal
 import json
 from pathlib import Path
 import struct
@@ -104,6 +105,69 @@ class GimbalLogTests(unittest.TestCase):
             rows = list(csv.DictReader(file))
         self.assertEqual((rows[4]["fb_new"], rows[4]["feedback_changed"]), ("1", "0"))
         self.assertEqual([r["stage"] for r in rows[2:4]], ["1", "2"])
+
+    def test_csv_column_selection_and_source_offsets_preserve_both_signals(self):
+        for names, rows, options in ((SHORT, self.axis_rows(), {}),
+                                     (SYSI, self.sysi_rows(), dict(header=self.hdr))):
+            with self.subTest(columns=len(names)):
+                self.write_csv(names, rows)
+                original = load_log(self.path, "pitch", **options)
+                # The clock offset exceeds double precision at the SYSI time tolerance.
+                pos = names.index("t_s")
+                for row in rows:
+                    row[0] += 9987
+                    row[pos] = Decimal("1730540612") + Decimal(str(row[pos]))
+                rows[0][names.index("dt_s")] = .000025
+                # A single label shared with the other format does not establish that layout.
+                columns = ["note", *reversed(names), "stage" if names == SHORT else "theta"]
+                self.write_csv(columns, [["unused, text", *reversed(r), 37] for r in rows])
+                shifted = load_log(self.path, "pitch", **options)
+                self.assertNotEqual(shifted.quality["sha256"], original.quality["sha256"])
+                self.assertEqual(shifted.quality["signal_sha256"], original.quality["signal_sha256"])
+                self.assertEqual(shifted.quality["source_start_idx"], 9987)
+                self.assertEqual(shifted.quality["source_start_s"], 1730540612.)
+                for field in ("t_s", "command", "feedback", "angle_rad", "velocity_rad_s",
+                              "clipped", "stage", "fb_new", "reference_rad"):
+                    np.testing.assert_array_equal(getattr(shifted, field), getattr(original, field))
+                replay = self.root / f"replay-{len(names)}.csv"
+                export_replay(shifted, replay)
+                with replay.open() as file:
+                    exported = list(csv.DictReader(file))
+                self.assertEqual([int(r["idx"]) for r in exported], list(range(len(rows))))
+                self.assertEqual(float(exported[0]["t_s"]), 0.)
+
+    def test_ambiguous_missing_duplicate_and_ragged_columns_are_rejected(self):
+        rows = self.axis_rows()
+        extra = [key for key in SYSI if key not in SHORT]
+        for columns, values in (
+                (SHORT[:-1], [r[:-1] for r in rows]),
+                (SHORT + ["theta"], [r + [1.] for r in rows]),
+                (SHORT + extra, [r + [0.] * len(extra) for r in rows]),
+                (SHORT + ["note"], [rows[0], *[r + ["ok"] for r in rows[1:]]]),
+                (SHORT, [rows[0] + [42.], *rows[1:]])):
+            self.write_csv(columns, values)
+            with self.subTest(columns=columns), self.assertRaises(ValueError):
+                load_log(self.path, "pitch")
+
+    def test_shifted_clocks_still_require_complete_rows_and_protocol_precision(self):
+        for column, i, bad in (("idx", 3, 106), ("dt_s", 0, .0000255),
+                               ("dt_s", 0, -.001), ("dt_s", 0, .065536),
+                               ("dt_s", 5, .0010005), ("t_s", 5, "1730540612.005000100"),
+                               ("t_s", 7, "1730540612.006000"), ("ins_gyro_rad_s", 5, "nan")):
+            rows = self.sysi_rows()
+            for j, row in enumerate(rows):
+                row[0] += 100
+                row[1] = f"1730540612.{j:03d}000"
+            rows[i][SYSI.index(column)] = bad
+            self.write_csv(SYSI, rows)
+            with self.subTest(column=column, bad=bad), self.assertRaises(ValueError):
+                load_log(self.path, "pitch", header=self.hdr)
+        fractional = self.axis_rows()
+        for row in fractional:
+            row[0] += .5
+        self.write_csv(SHORT, fractional)
+        with self.assertRaises(ValueError):
+            load_log(self.path, "pitch")
 
     def test_yaw_reference_and_measurement_use_same_frame(self):
         self.write_csv(SYSI, self.sysi_rows(pitch=False))

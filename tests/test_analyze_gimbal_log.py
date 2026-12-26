@@ -35,7 +35,7 @@ class AnalyzeGimbalLogTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2 if error else 0, result.stderr)
         if error:
             self.assertIn(error, result.stderr)
-        return output
+        return output if error else Path(result.stdout.splitlines()[0]).parent
 
     def test_replay_embeds_aligned_data_and_refuses_to_overwrite(self):
         self.sysi_rows(pitch=False)
@@ -52,7 +52,10 @@ class AnalyzeGimbalLogTests(unittest.TestCase):
         self.assertEqual(data["stage"], [int(row["stage"]) for row in rows])
         self.assertTrue(data["clipped"][2])
         report.write_text("keep me")
-        self.analyze(*args, error="choose a new directory")
+        repeated = self.analyze(*args)
+        self.assertEqual(repeated, self.root / "analysis-2")
+        self.assertTrue((repeated / "input.html").is_file())
+        self.assertEqual(json.loads((repeated / "report.json").read_text())["input"], data["quality"])
         self.assertEqual(report.read_text(), "keep me")
 
     def compare(self, rows, **kwargs):
@@ -112,7 +115,12 @@ class AnalyzeGimbalLogTests(unittest.TestCase):
         self.assertNotIn(str(self.root), output.read_text())
         with self.assertRaises(ValueError):
             load_stress_timing(output, .001, axis="yaw")
-        self.assertEqual(subprocess.run(cmd, cwd=self.root, capture_output=True).returncode, 2)
+        output.write_text("keep me")
+        repeat = subprocess.run(cmd, cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(repeat.returncode, 0, repeat.stderr)
+        self.assertEqual(Path(repeat.stdout.splitlines()[0]), self.root / "timing-2.json")
+        self.assertEqual(json.loads((self.root / "timing-2.json").read_text()), report)
+        self.assertEqual(output.read_text(), "keep me")
 
     def test_frozen_validation_report_loads_as_timing_stress(self):
         train, validation = self.timing_logs(1, 2)

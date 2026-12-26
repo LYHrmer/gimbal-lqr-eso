@@ -81,6 +81,8 @@ static void test_latest_model_and_saturation_gate(void)
     assert(prbs_isid_model_ready(&id));
     assert(id.frf_comparison.count == NONPARAM_NUM_FREQS);
     assert(id.fit_n == 508U);
+    const float fit_j = id.j_kg_m2;
+    const float fit_b = id.b_nm_s_rad;
 
     simulate_attempt(&id, 1.0f, 1);
     assert(!prbs_isid_model_ready(&id));
@@ -89,10 +91,13 @@ static void test_latest_model_and_saturation_gate(void)
     assert(id.valid == 0U && id.fail_reason == PRBS_ISID_FAIL_SATURATION);
     assert(id.quality == PRBS_ISID_QUALITY_REJECTED);
 
+    /* Missing encoder evidence affects the strict review alone. */
     simulate_attempt(&id, 0.0f, 0);
     assert(!prbs_isid_model_ready(&id));
     assert(id.valid && id.quality == PRBS_ISID_QUALITY_REVIEW);
-    assert(id.review_flags & PRBS_ISID_REVIEW_GYRO_UNAVAILABLE);
+    assert(id.review_flags == PRBS_ISID_REVIEW_GYRO_UNAVAILABLE);
+    assert(id.published_run == id.run_count && id.fail_reason == PRBS_ISID_FAIL_NONE);
+    assert(id.j_kg_m2 == fit_j && id.b_nm_s_rad == fit_b);
 
     simulate_attempt(&id, -1.0f, 0);
     assert(!prbs_isid_model_ready(&id));

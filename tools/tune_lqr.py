@@ -8,15 +8,11 @@ import sys
 
 import numpy as np
 import scipy
-from scipy.linalg import solve_discrete_are
-from scipy.signal import cont2discrete
+from scipy.linalg import expm, solve_discrete_are
 
 ROOT = Path(__file__).resolve().parents[1]
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
-
-from sim.analyze_local_dynamics import physical_zoh
-from sim.frequency_response import ReturnRatio
 
 
 def design_lqr(inertia=0.039, damping=0.30, dt=0.001,
@@ -30,10 +26,10 @@ def design_lqr(inertia=0.039, damping=0.30, dt=0.001,
             continue
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and positive")
-    continuous_a = np.array([[0., 1.], [0., -damping / inertia]])
-    continuous_b = np.array([[0.], [1. / inertia]])
-    a, b, _, _, _ = cont2discrete(
-        (continuous_a, continuous_b, np.eye(2), np.zeros((2, 1))), dt, method="zoh")
+    # The last coordinate holds torque constant over one sample (exact ZOH).
+    zoh = expm(dt * np.array([[0., 1., 0.], [0., -damping / inertia, 1. / inertia],
+                              [0., 0., 0.]]))
+    a, b = zoh[:2, :2], zoh[:2, 2:]
     q = np.diag([q_position, q_velocity])
     r = np.array([[r_torque]])
     p = solve_discrete_are(a, b, q, r)
@@ -60,6 +56,9 @@ def design_lqr(inertia=0.039, damping=0.30, dt=0.001,
 
 def timing_loop(design, delay_samples, tau_ms):
     """Close the unmodified state feedback around a queued, optionally lagged ZOH plant."""
+    from sim.analyze_local_dynamics import physical_zoh
+    from sim.frequency_response import ReturnRatio
+
     if type(delay_samples) is not int or not 0 <= delay_samples <= 64:
         raise ValueError("command delay must be an integer from 0 to 64 samples")
     if type(tau_ms) not in (int, float) or not math.isfinite(tau_ms) or tau_ms < 0:
@@ -117,29 +116,43 @@ def main():
     parser.add_argument("--command-delay-samples", type=int, help="integer command queue length")
     parser.add_argument("--torque-lag-ms", type=float, help="first-order time constant, in ms")
     parser.add_argument("--timing-report", type=Path, help="use a validated log fit as a stress case")
-    parser.add_argument("--min-pm-deg", type=float, default=45.)
-    parser.add_argument("--min-gm-db", type=float, default=6.)
-    parser.add_argument("--max-ms", type=float, default=2., help="maximum sensitivity peak Ms")
-    parser.add_argument("--require-margins", action="store_true", help="fail on timing warnings")
+    parser.add_argument("--margins", action="store_true",
+                        help="include a frequency sweep, automatic with timing or margin thresholds")
+    parser.add_argument("--min-pm-deg", type=float, help="minimum phase margin (default 45 degrees)")
+    parser.add_argument("--min-gm-db", type=float, help="minimum upward gain margin (default 6 dB)")
+    parser.add_argument("--max-ms", type=float, help="maximum sensitivity peak Ms (default 2)")
+    parser.add_argument("--require-margins", action="store_true",
+                        help="require explicit timing and fail on timing warnings")
     parser.add_argument("--output", type=Path, default=Path("results/lqr_design.json"))
     args = parser.parse_args()
     try:
         result = design_lqr(args.inertia, args.damping, args.dt,
                             args.q_position, args.q_velocity, args.r_torque)
         delay, tau = args.command_delay_samples, args.torque_lag_ms
+        diagnostics = {}
         if args.timing_report:
             from tools.actuator_timing import load_stress_timing
             if delay is not None or tau is not None:
                 raise ValueError("choose a timing report or manual timing, not both")
             if args.timing_report.resolve() == args.output.resolve():
                 raise ValueError("refusing to overwrite the timing report")
-            delay, tau = load_stress_timing(args.timing_report, args.dt)
-        if args.require_margins and delay is None and tau is None:
+            delay, tau = load_stress_timing(args.timing_report, args.dt, diagnostics=diagnostics)
+        has_timing = delay is not None or tau is not None
+        if args.require_margins and not has_timing:
             raise ValueError("--require-margins needs explicit timing or a timing report")
-        check = timing_check(result, delay or 0, tau or 0., args.min_pm_deg, args.min_gm_db, args.max_ms)
-        check["source"] = ("readback_stress_only" if args.timing_report else
-                           "ideal" if delay is None and tau is None else "manual")
-        result["timing_check"] = check
+        thresholds = {k: v for k, v in vars(args).items()
+                      if k in ("min_pm_deg", "min_gm_db", "max_ms") and v is not None}
+        if has_timing or args.margins or thresholds:
+            check = timing_check(result, delay or 0, tau or 0., **thresholds)
+            check["source"] = ("readback_stress_only" if args.timing_report else
+                               "manual" if has_timing else "ideal")
+            if args.timing_report:
+                check["timing_report"] = diagnostics
+                if diagnostics["period_mismatch"]:
+                    print(diagnostics["warning"], file=sys.stderr)
+                    check["warnings"].append("timing_period_mismatch")
+                    check["passed"] = False
+            result["timing_check"] = check
         if ((ROOT / "profiles") in args.output.resolve().parents or args.output.is_symlink()
                 or (args.output.exists() and args.output.stat().st_nlink > 1)):
             raise ValueError("output must not overwrite a profile or a linked file")
@@ -147,10 +160,10 @@ def main():
         parser.error(str(error))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
-    print(json.dumps({key: result[key] for key in
-                      ("gain", "closed_loop_poles", "spectral_radius", "timing_check", "scope")}, indent=2))
+    fields = ("gain", "closed_loop_poles", "spectral_radius", "timing_check", "scope")
+    print(json.dumps({key: result[key] for key in fields if key in result}, indent=2))
     print(f"Saved {args.output}")
-    if args.require_margins and not check["passed"]:
+    if args.require_margins and not result["timing_check"]["passed"]:
         raise SystemExit("timing stress check failed")
 
 

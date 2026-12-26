@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [文档导航](README.md) · [STM32 接入](stm32_integration.md)
 
-按下面顺序，先编译 C 控制器，再运行实际 C 参与的仿真，最后按需复现原版对照。**不需要电机、CAN 设备、MATLAB、ROS 或 GPU。** Python 只用于电脑端验证，最终部署的是 C 源码。
+**第一次复现做到第 3 步即可。** 先编译 C 控制器，在电脑上跑一段连续跟踪和一次快速换向。只用公开代码和合成数据。有自己的记录时可直接看[日志回放](gimbal_log_review.md)。
 
 ## 1. 编译并测试 C 控制器
 
@@ -13,7 +13,7 @@ git clone https://github.com/LYHrmer/gimbal-lqr-eso.git
 cd gimbal-lqr-eso
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j 2
-ctest --test-dir build --output-on-failure
+(cd build && ctest --output-on-failure)
 ```
 
 预期看到 `100% tests passed, 0 tests failed out of 7`。这 7 个测试程序覆盖控制内核、Pitch 适配、两种电机协议、STM32 周期接口及多实例/角度处理。
@@ -37,7 +37,21 @@ python3 -m venv .venv
 
 后续命令都在仓库根目录执行，直接使用 `.venv/bin/python`，不需要激活环境。**本页新生成的结果统一写入忽略目录 `build/quickstart-results/`**，保留仓库中已发布的 `results/`。
 
-## 3. 运行第一组闭环仿真
+## 3. 复现跟踪和换向
+
+```bash
+.venv/bin/python sim/tune_yaw_tracking.py --output build/quickstart-results/yaw.json
+```
+
+先看终端的 `RMSE (deg)` 和 `settling (ms)`。标称仿真中，原配置约为 0.02541° 和 121 ms，`nominal_focus` 约为 0.01747° 和 72 ms，`both_loads` 约为 0.01413° 和 153 ms。换向频繁的任务可以优先比较前两组。
+
+报告中的 `controllers` 是参与仿真的参数，`tests.nominal` 是本次测得的跟踪、换向和力矩指标。再次运行会生成 `yaw-2.json` 等新文件。要重新挑选参数，见[完整搜索](yaw_tracking.md#重新选参选做)。
+
+## 选做实验
+
+按想解决的问题任选一项。ESO 对照和增益计算可以直接运行，原版对照和电机专项还会用到固定版本的上游源码。
+
+### 比较 ESO 开关
 
 ```bash
 .venv/bin/python sim/run_benchmarks.py --output build/quickstart-results/eso-ablation
@@ -56,13 +70,16 @@ python3 -m venv .venv
 
 这里使用声明的 **7 N·m 合成挑战条件**，不是两种电机的通用配置。输出中的 `TORQUE-INFEASIBLE` 表示该参考在模型的力矩约束下不可实现；脚本会保留它作为边界结果。此次运行用于检查仿真流程和 ESO 作用，不代表相对原版或实车的性能提升。
 
-需要查看默认 `J/B/dt/Q/R` 如何生成 LQR 增益时，可单独运行：
+### 用自己的模型求增益
+
+替换下例的惯量、阻尼和采样周期。默认输出 LQR 增益与闭环极点，加 `--margins` 可查看频域裕度。
 
 ```bash
-.venv/bin/python tools/tune_lqr.py --output build/quickstart-results/lqr_design.json
+.venv/bin/python tools/tune_lqr.py --inertia 0.039 --damping 0.30 --dt 0.001 \
+  --output build/quickstart-results/lqr_design.json
 ```
 
-## 4. 跑完整 Python 测试与固定原版对照
+### 对照固定原版并跑完整 Python 测试
 
 完整 Python 测试包含原版回归测试。先获取固定提交的两个原版源码文件，再运行测试，让联网准备与测试分开：
 
@@ -88,11 +105,11 @@ python3 -m venv .venv
 .venv/bin/python sim/compare_upstream.py --output build/quickstart-results/upstream-comparison
 ```
 
-先看 `upstream-comparison/README.md` 和曲线，再按需查 `metrics.json`。这里仍是 7 N·m 合成挑战条件；电机约束下的验收需要下一步的专项仿真。
+先看 `upstream-comparison/README.md` 和曲线，再按需查 `metrics.json`。这里仍是 7 N·m 合成挑战条件，电机约束下的对照见下节。
 
-## 5. 按需复现电机与 Pitch 专项验证
+### 复现电机与 Pitch 专项验证
 
-完成前四步后，可以继续运行下列专项实验。它们使用电机协议量化、已声明的力矩/速度约束和多个种子，运行量大于入门示例。
+下列专项实验使用电机协议量化、已声明的力矩和速度约束及多个种子。需要固定原版源码时，先运行上一节的 `tools/fetch_upstream.py`。
 
 ```bash
 .venv/bin/python tools/generate_profile_headers.py --check
@@ -105,7 +122,7 @@ python3 -m venv .venv
 
 判断结论时阅读 [Yaw 验证报告](validation_report.md) 与 [Pitch 验证报告](pitch_validation.md)，同时核对对照参数、退步工况和适用范围。这里的参数都标为 `simulation_only`，需要替换为自身装置的参数才能进入实机实验。
 
-## 6. 下一步：接入 STM32
+## 接入 STM32
 
 | 你要做的事 | 阅读入口 |
 | --- | --- |
@@ -127,6 +144,6 @@ python3 -m venv .venv
 | 缺少 `build/libyaw_controller.so` | 先完成第 1 步；Python 需要电脑端共享库，不能加载 ARM 静态库 |
 | `venv` / `ensurepip` 不可用 | 安装当前系统对应的 Python venv 组件，再创建环境 |
 | NumPy / SciPy 导入失败或出现二进制版本冲突 | 使用本页独立 `.venv`，避免混用系统包与用户目录中的包 |
-| 固定原版源码下载失败 | 使用第 4 步的 `--source-dir` 离线获取方式 |
+| 固定原版源码下载失败 | 使用[原版对照](#对照固定原版并跑完整-python-测试)中的 `--source-dir` 离线获取方式 |
 | `Upstream checksum mismatch` | 检查是否为指定提交的完整原始文件；保留哈希校验，不用修改后的文件替代基准 |
 | 构建拒绝 `-ffast-math` / `-Ofast` | 移除这些选项；控制器依赖有效的 NaN/Inf 检查 |

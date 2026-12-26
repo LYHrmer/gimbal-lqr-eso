@@ -9,8 +9,8 @@
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python tools/tune_lqr.py
-.venv/bin/python sim/run_benchmarks.py
+.venv/bin/python tools/tune_lqr.py --output build/lqr-design.json
+.venv/bin/python sim/run_benchmarks.py --output build/eso-ablation
 ```
 
 需要 C 编译器、Python、NumPy、SciPy 和 Matplotlib；无需电机、CAN 设备或 GPU。默认共享库可用 `--library /path/to/libyaw_controller.so` 替换。若本机已有一致的依赖，也可以直接用对应 Python 执行；本次本机验证使用 `python3 -s`，避免用户目录 NumPy 2 与系统旧版 SciPy/Matplotlib 的二进制混用。准确依赖版本写入结果 JSON。
@@ -23,13 +23,15 @@ xdot = [[0, 1], [0, -B/J]] x + [[0], [1/J]] torque
 u_feedback = Kd (reference_state - measured_state)
 ```
 
-SciPy `cont2discrete(method="zoh")` 给出精确零阶保持模型，`solve_discrete_are` 求离散 Riccati 方程，再算 `Kd=(R+Bd.T P Bd)^-1 Bd.T P Ad`。所有输入都要求有限且为正数；结果记录离散闭环极点、谱半径和 Riccati 残差。默认值 `J=.039, B=.30, dt=.001, Q=diag(1600,1), R=.2` 得到 `Kd≈[85.876964, 3.078769]`、谱半径约 `0.956448`。这是理想未限幅模型的性质，不能推导为带噪声、延迟、饱和后的硬件稳定性保证。
+用 SciPy `expm` 计算增广矩阵的指数，得到精确零阶保持模型，与 `cont2discrete(method="zoh")` 等价。再用 `solve_discrete_are` 求离散 Riccati 方程，计算 `Kd=(R+Bd.T P Bd)^-1 Bd.T P Ad`。阻尼可取零，惯量、采样周期和权重取正值。
+
+默认只求增益、离散闭环极点、谱半径和 Riccati 残差。`J=.039, B=.30, dt=.001, Q=diag(1600,1), R=.2` 对应理想未限幅模型的 `Kd≈[85.876964, 3.078769]`、谱半径约 `0.956448`。选做频域分析时加 `--margins`，或[给出执行器时序](gimbal_log_review.md#3-固定增益观察延迟的影响)，报告会增加 `timing_check`。
 
 可以独立重新设计：
 
 ```bash
 .venv/bin/python tools/tune_lqr.py --inertia 0.02 --damping 0.1 --dt 0.001 \
-  --q-position 1600 --q-velocity 1 --r-torque 0.2 --output results/custom_lqr.json
+  --q-position 1600 --q-velocity 1 --r-torque 0.2 --output build/custom_lqr.json
 ```
 
 自定义调参文件不会自动覆盖基准场景。基准脚本在 `make_config()` 中明确指定全部参数，并保存实际经 `float` 转换的 C 配置。如果要模拟自己的负载，需要同步修改 `design_lqr()` 调用、控制器名义参数和 `Plant` 参数；保留名义模型与真实模型之间的差异，才能评价鲁棒性。

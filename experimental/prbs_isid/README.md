@@ -4,7 +4,9 @@
 
 这套 C11 代码来自 [STM32F407 + GM6020 云台辨识实验](https://www.bilibili.com/video/BV1Reh16vEYY/)。在闭环保持目标角的同时，给电机叠加一段伪随机二进制序列（PRBS），记录力矩和角速度。按默认配置，一轮激励共 508 个 40 ms 窗口，历时 20.32 s。
 
-一轮数据有两种用法。用积分回归估计转动惯量 $J$、黏性阻尼 $B$ 和常值偏置 $d$，再用 0.40–5.80 Hz 的 8 个频点检查这些参数能否解释各频率上的实际响应。想检查控制回路的交越频率，请看[周期注入日志分析](#周期注入日志分析)。
+**先做基础拟合。** 记录力矩和陀螺角速度，用积分回归估计转动惯量 $J$、黏性阻尼 $B$ 和常值偏置 $d$。试验结束后看 `valid`，没有编码器也可以完成这一步。
+
+**需要验证模型时再看复核结果。** 模块同步计算 0.40–5.80 Hz 的 8 点频响，并对照陀螺和编码器。用 `prbs_isid_model_ready()` 判断本轮是否同时通过拟合和复核。想检查控制回路的交越频率，请看[周期注入日志分析](#周期注入日志分析)。
 
 模块无动态内存和 HAL/RTOS 依赖。生产控制库默认不链接它，激励仅用于调试台架。
 
@@ -31,7 +33,7 @@
 | 0 N·m | 100.00% | +2.19% | 5.75% | `OK` |
 | 0.06 N·m | 99.78% | +76.32% | 38.34% | `REVIEW` |
 
-两组的 VAF 都接近 100%。加入摩擦后，三参模型把部分库仑摩擦算进了黏性阻尼。看 CLI 输出的 `error(%)` 列，误差主要集中在 0.4–1 Hz。遇到类似结果，可以先比较不同速度下的阻尼估计，再决定用哪组参数整定。
+两组的 VAF 都接近 100%。加入摩擦后，三参模型把部分库仑摩擦算进了黏性阻尼。展开 `--details` 看 `error(%)` 列，误差主要集中在 0.4–1 Hz。遇到类似结果，可以先比较不同速度下的阻尼估计，再决定用哪组参数整定。
 
 需要在运行中持续观察参数慢漂时，可另用 [在线 RLS 实验](../online_rls/README.md)。
 
@@ -44,7 +46,7 @@
 | [include/parametric_isid.h](include/parametric_isid.h) / [src/parametric_isid.c](src/parametric_isid.c) | **Stage 3：参数辨识** | 积分形式回归方程双精度法方程累加、中心化三参发布解 $(J, B, d, \text{VAF}_3)$ 与四参参考解 $(J, B, C, d, \text{VAF}_4)$ |
 | [include/prbs_isid.h](include/prbs_isid.h) / [src/prbs_isid.c](src/prbs_isid.c) | **三阶段统一流水线** | 组合 Stage 1→2→3，管理 Pitch/Yaw 安全限位状态机、40 ms 一窗一拍梯形积分、饱和剔除与 6 重质量门 |
 | [tests/test_prbs_isid.c](tests/test_prbs_isid.c) | CTest `prbs_isid` | 9 组测试覆盖三个阶段、闭环联动、重力前馈、摩擦、传感器与频响异常、发布历史及安全门 |
-| [examples/host_id_check.c](examples/host_id_check.c) | PC 闭环验证 CLI | 直接编译板端三阶段原码，输出 Stage 1 / Stage 2（8 频点 Bode+相干度表）/ Stage 3 完整报告 |
+| [examples/host_id_check.c](examples/host_id_check.c) | PC 闭环验证 CLI | 直接编译板端三阶段原码，默认输出摘要，`--details` 展开逐频结果 |
 | [tests/test_prbs_windows.c](tests/test_prbs_windows.c) | CTest `prbs_windows` | 逐拍饱和与共享端点、连续多轮拟合、中止和旧参数防误用 |
 | [CMakeLists.txt](CMakeLists.txt) | 构建配置 | 独立构建或从顶层 `-DGIMBAL_BUILD_PRBS_ISID_EXPERIMENT=ON` 启用 |
 
@@ -57,31 +59,23 @@ cmake -S experimental/prbs_isid -B build/prbs-isid -DCMAKE_BUILD_TYPE=Release
 cmake --build build/prbs-isid --parallel
 ctest --test-dir build/prbs-isid --output-on-failure
 
-# PC 三阶段闭环实验：[pitch|yaw] [g_scale] [g_offset_deg] [C_true] [B_true] [J_true]
-./build/prbs-isid/host_id_check yaw   1.0 0.0 0.00 0.24 0.038   # 线性 Yaw：Stage 2/3 复频响误差 4.05%
-./build/prbs-isid/host_id_check pitch 1.0 0.0 0.00 0.25 0.035   # 线性 Pitch：Stage 2/3 复频响误差 5.75%
-./build/prbs-isid/host_id_check pitch 1.0 0.0 0.06 0.25 0.035   # 加入库仑摩擦，首轮复频响误差 38.34%，建议复核
+# [pitch|yaw] [g_scale] [g_offset_deg] [C_true] [B_true] [J_true] [--details]
+./build/prbs-isid/host_id_check yaw   1.0 0.0 0.00 0.24 0.038
+./build/prbs-isid/host_id_check pitch 1.0 0.0 0.00 0.25 0.035
+./build/prbs-isid/host_id_check pitch 1.0 0.0 0.06 0.25 0.035
 ```
 
-以下节选自 Yaw 合成闭环的第一轮输出，真值为 `J=0.038, B=0.24, C=0`。
+默认每轮显示两行。上面第三条命令的第一轮结果如下。
 
 ```text
-=== Run 1 (valid=1, fail=0, sat=0%, fit_n=508/508) ===
-[Cross-check] OK | published_run=1 | flags=0x00 | model_ready=1
-[Stage 1: PRBS Excitation]
-  amp=0.7000 N.m | mean=-0.00689 N.m | rms=0.6901 N.m | clocks=508 (2x254, 40 ms/clk)
-[Stage 2: Non-parametric ID (Model-Free Pre-check)]
-  segments=7 | coherence_mean=0.9951 | peak_lag=0 (0 ms) | gyro_scale=1.005 corr=1.000
-  inverse-FRF rough reads: J_frf=0.03779 kg.m^2, B_frf=0.2464 N.m.s/rad
-  idx  freq(Hz)   |G_hat|   phase(deg)  coh(g^2)  |G_param|  phase_p(deg)  error(%)
-    1     0.40     3.833      -25.23     0.9746      3.794       -21.00       7.42
-    5     2.10     1.793      -64.54     0.9998      1.806       -63.60       1.80
-    7     4.20     0.980      -75.98     0.9994      0.979       -76.06       0.22
-    8     5.80     0.714      -79.33     0.9997      0.719       -79.81       1.03
-[Stage 3: Parametric ISID (Double-Precision Centered LS)]
-  3-param this run: J=0.037580 (true 0.038000, -1.11%) | B=0.246106 (true 0.240000, +2.54%) | bias=-0.0000 | VAF3=100.00%
-  4-param ref     : C_ref=-0.0017 (true 0.0000) | VAF4=100.00%
-  Stage 2 vs 3 FRF: complex relative mismatch = 4.05% (8 bins, coh >= 0.50)
+=== Run 1 (valid=1, fail=0, sat=0%, fit_n=508/508) === J=0.034574 B=0.440793 bias=+0.3585 VAF3=99.78%
+[Cross-check] REVIEW | published_run=1 | flags=0x01 FRF_ERROR | model_ready=0
+```
+
+第一行的 `valid=1` 表示本轮拟合通过。第二行的 `FRF_ERROR` 提示模型与频响偏差较大。想看偏差出在哪些频率，在命令末尾加 `--details` 展开三阶段报告。该选项只改变显示内容。
+
+```bash
+./build/prbs-isid/host_id_check pitch 1.0 0.0 0.06 0.25 0.035 --details
 ```
 
 需要和主工程及 ASan/UBSan 一起验证时：
@@ -98,7 +92,7 @@ ctest --test-dir build-prbs-isid --output-on-failure
 
 把 `include/*.h` 和 `src/` 下四个 C 文件加入台架工程。用同版头文件重新编译，关闭 `-ffast-math`、`-ffinite-math-only` 和 `-Ofast`，以便检测非有限读数。
 
-1. 先固定基座，核对角度方向、减速比和力矩标度。编码器角换算到关节侧并展开跨圈跳变，陀螺取同一轴的原始角速度。两者方向相同用 `gyro_encoder_sign=1`，相反用 `-1`。基座也在运动时，应先把两路测量转换到同一坐标系。
+1. 先固定基座，核对角度方向和力矩标度，陀螺取目标轴的原始角速度。
 2. 选定工作角，保持闭环，辨识期间将 LESO 补偿增益置零。确认有足够力矩余量，并按台架设置 `torque_limit_nm` 和激励幅值范围。Pitch 的已知力矩取该姿态的重力矩，Yaw 传 0。
 3. 初始化一次。默认 Pitch 配置在 0–18° 范围内、角速度绝对值不超过 0.5 rad/s 且连续满足 200 拍时启动。初始化成功后模块默认使能，下面先关掉，等操作员启动试验时再使能。
 
@@ -120,6 +114,8 @@ int16_t motor_raw = torque_to_can_raw(cmd);
 float torque_nm = can_raw_to_torque(motor_raw);
 prbs_isid_update(&g_id, torque_nm, raw_gyro_rad_s, joint_angle_deg, dt_s);
 ```
+
+没有同步编码器时，`prbs_isid_update` 的 `joint_angle_deg` 传 `0.0f`。此时复核会提示 `GYRO_UNAVAILABLE`。`prbs_isid_apply` 的 `ins_pitch_deg` 仍须传实际角度，供启动和行程保护使用。
 
 `prbs_isid_active(&g_id)` 为 1 表示正在激励。力矩、角速度（rad/s）、关节角（°）用同一控制周期的数据，`dt_s` 用实际经过的秒数。用 Live Watch 连续观察，暂停调试使采样间隔超过默认 10 ms 会中止本轮。
 
@@ -155,7 +151,10 @@ if (parametric_isid_solve_three(&est, 100U, &r3)) {
 
 ## 3. 看懂本轮结果
 
-**进入 `WAIT` 后先看 `prbs_isid_model_ready(&g_id)`**。返回 1 时，可记录 `j_kg_m2`、`b_nm_s_rad` 和 `bias_nm`，留作离线整定候选。返回 0 时，用 `quality` 决定下一步。
+本轮结束进入 `WAIT` 后，按用途读取结果。
+
+- **记录拟合参数**时，看 `valid`。值为 1 时，`j_kg_m2`、`b_nm_s_rad` 和 `bias_nm` 来自本轮，可用于对比不同工况。
+- **筛选离线整定候选**时，看 `prbs_isid_model_ready(&g_id)`。返回 1 表示本轮拟合、频响和传感器对照均通过。返回 0 时，查看 `quality`。
 
 | `quality` | 怎样处理 |
 | --- | --- |
@@ -172,7 +171,9 @@ if (parametric_isid_solve_three(&est, 100U, &r3)) {
 - **激励是否足够？** 比较 `prbs_amp_nm` 与 `prbs_rms_nm`，看 `prbs_mean_nm` 是否接近零。结合 `stage2_nonparam.coherence[i]` 找到响应弱的频点。先查传感器噪声和采样同步，再调整激励幅度。
 - **力矩是否顶到限幅？** 看 `sat_windows` 与 `fit_n`。任一拍力矩绝对值达到 `0.98 × torque_limit_nm`，整窗退出回归。梯形积分共用的端点饱和会影响相邻两窗。频响计算保留连续采样。饱和窗占比按未取整值与 `sat_frac_max`（默认 5%）比较，1/508 在 `sat_pct` 上仍显示 0%。频繁饱和时，降低激励幅度并检查驱动器是否另外限流。
 
-### 拟合通过，还要看哪些频点吻合
+### 进阶复核（选做）
+
+要比较两路传感器，先把编码器角换算到关节侧，展开跨圈跳变，与陀螺对齐时间和坐标系。方向相同时设 `gyro_encoder_sign=1`，相反时设为 `-1`。缺少可比的编码器数据时，仍可单独查看频响误差。
 
 逐点对比模型 $G(j\omega)=1/(B+j\omega J)$ 与实测频响 $\hat G$。也可对照由逆频响粗估的 `nonparam_j_est` 和 `nonparam_b_est`。`nonparam_peak_lag` 以窗口数表示闭环脉冲响应的峰值位置，包含系统自身动态，不能直接用作命令延迟。
 
@@ -199,10 +200,10 @@ if (parametric_isid_solve_three(&est, 100U, &r3)) {
 
 1. 同一姿态和负载下重复 2–3 轮，比较各轮的 $J$、$B$。再换工作角或负载，检查偏差是否随工况变化。若 $J$ 稳定、$B$ 随速度大幅变化，结合四参参考值 `coulomb_nm` 和 `vaf_c4_percent` 分析摩擦。力矩换算直接影响参数标度，参见 [GM6020 辨识](../../docs/gm6020_identification.md) 和 [DM4310 辨识](../../docs/dm4310_identification.md)。
 2. 选定一组参数后，保留这些数值，用另一轮未参与选择的数据复核。可以把这组 $J$、$B$ 传给 `nonparam_id_compare_parametric_frf_detail`，与另一轮的 `stage2_nonparam` 比较。这样能看出模型换一轮数据后在哪些频率仍然适用。
-3. 将选定的 $J$、$B$ 和控制周期传给 [tune_lqr.py](../../tools/tune_lqr.py)。以下使用前面合成 Yaw 的第一轮拟合值，额外假设一拍命令延迟和 2 ms 力矩一阶时间常数。运行需要 NumPy 和 SciPy。
+3. [准备 Python 仿真环境](../../docs/quickstart.md#2-准备-python-仿真环境)，将选定的 $J$、$B$ 和控制周期传给 [tune_lqr.py](../../tools/tune_lqr.py)。以下使用前面合成 Yaw 的第一轮拟合值，额外假设一拍命令延迟和 2 ms 力矩一阶时间常数。
 
 ```bash
-python3 tools/tune_lqr.py --inertia 0.037580 --damping 0.246106 --dt 0.001 \
+.venv/bin/python tools/tune_lqr.py --inertia 0.037580 --damping 0.246106 --dt 0.001 \
   --command-delay-samples 1 --torque-lag-ms 2 --output build/yaw_candidate.json
 ```
 
@@ -232,9 +233,9 @@ time_s,injection_nm,controller_nm,queue_input_nm,limited,valid
 依赖 Python 和 NumPy。以下演示假设已有 1 kHz、每周期 1000 拍的多正弦记录。命令中的数值只举例说明文件格式和计算条件。
 
 ```bash
-python3 experimental/prbs_isid/analyze_loop_log.py hardware_data/loop.csv \
+.venv/bin/python experimental/prbs_isid/analyze_loop_log.py hardware_data/loop.csv \
   --min-rms-nm 1e-6 --output build/loop.json
-python3 -m unittest discover -s experimental/prbs_isid/tests -p 'test_*.py'
+.venv/bin/python -m unittest discover -s experimental/prbs_isid/tests -p 'test_*.py'
 ```
 
 默认检查 5、8、10、11、12、13、14、15、16、18、20、25、30、40、60、80 号 DFT 谱线。用 `--sample-hz`、`--period-samples` 和 `--bins` 指定实际网格，频率为 $f_k=k f_s/N$。例如已有稳态反码重复 PRBS 记录，每周期 254 个时钟，每时钟 40 拍，采样率 1 kHz，则 `--period-samples 10160 --bins 129 131 133 135 137` 覆盖约 12.70–13.48 Hz。半周期反号使偶数谱线缺少激励，具体可用频率取决于信号质量。
